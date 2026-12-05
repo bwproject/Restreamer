@@ -16,12 +16,12 @@ ENV GOOS=${TARGETOS}
 ENV GOARCH=${TARGETARCH}
 ENV GOARM=${TARGETVARIANT}
 RUN apk add --no-cache git make
-COPY --from=core / /dist/core
+COPY --from=core . /dist/core
 WORKDIR /dist/core
-RUN make release && make import && make ffmigrate
+RUN go mod download && make release && make import && make ffmigrate
 
 FROM ${UI_BUILD_IMAGE} AS ui-builder
-COPY --from=ui / /ui
+COPY --from=ui . /ui
 WORKDIR /ui
 RUN yarn install --frozen-lockfile && PUBLIC_URL=./ yarn build
 
