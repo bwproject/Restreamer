@@ -1,0 +1,54 @@
+# ProjectBW bundle build.
+# The workflow supplies the core and ui source trees as BuildKit named contexts:
+#   --build-context core=./core --build-context ui=./ui
+# This guarantees that the published image contains the ProjectBW main branches,
+# not the upstream datarhei images.
+
+ARG CORE_BUILD_IMAGE=golang:1.23-alpine3.20
+ARG UI_BUILD_IMAGE=node:21-alpine3.20
+ARG FFMPEG_IMAGE=datarhei/base:ffmpeg6.1.1-alpine3.20
+
+FROM --platform=$BUILDPLATFORM ${CORE_BUILD_IMAGE} AS core-builder
+ARG TARGETOS
+ARG TARGETARCH
+ARG TARGETVARIANT
+ENV GOOS=${TARGETOS}
+ENV GOARCH=${TARGETARCH}
+ENV GOARM=${TARGETVARIANT}
+RUN apk add --no-cache git make
+COPY --from=core / /dist/core
+WORKDIR /dist/core
+RUN make release && make import && make ffmigrate
+
+FROM ${UI_BUILD_IMAGE} AS ui-builder
+COPY --from=ui / /ui
+WORKDIR /ui
+RUN yarn install --frozen-lockfile && PUBLIC_URL=./ yarn build
+
+FROM ${FFMPEG_IMAGE}
+RUN mkdir -p /core/bin /core/config /core/data /core/ui
+COPY --from=core-builder /dist/core/core /core/bin/core
+COPY --from=core-builder /dist/core/import /core/bin/import
+COPY --from=core-builder /dist/core/ffmigrate /core/bin/ffmigrate
+COPY --from=core-builder /dist/core/mime.types /core/mime.types
+COPY --from=ui-builder /ui/build /core/ui
+COPY ./CHANGELOG.md /core/ui/CHANGELOG.md
+COPY ./run.sh /core/bin/run.sh
+COPY ./ui-root /core/ui-root
+
+RUN ffmpeg -buildconf
+
+ENV CORE_CONFIGFILE=/core/config/config.json
+ENV CORE_DB_DIR=/core/config
+ENV CORE_ROUTER_UI_PATH=/core/ui
+ENV CORE_STORAGE_DISK_DIR=/core/data
+
+EXPOSE 8080/tcp
+EXPOSE 8181/tcp
+EXPOSE 1935/tcp
+EXPOSE 1936/tcp
+EXPOSE 6000/udp
+
+VOLUME ["/core/data", "/core/config"]
+ENTRYPOINT ["/core/bin/run.sh"]
+WORKDIR /core
