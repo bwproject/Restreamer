@@ -107,4 +107,4 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-replace github.com/datarhei/joy4 => github.com/bwproject/joy4 v0.0.0-20261106082943-f1b6cc8614bb
+replace github.com/datarhei/joy4 => github.com/bwproject/joy4 v0.0.0-20261205123022-208fe672abed
