@@ -1,233 +1,169 @@
-# Modified in this fork (see NOTICE):
-#   - runs on GitHub-hosted runners instead of `[self-hosted]`
-#   - publishes to GitHub Container Registry instead of Docker Hub
-#     (Docker Hub is used only if the optional DOCKERHUB_IMAGE variable is set)
-#   - the push trigger is a tag push instead of a branch filter that never matched
-#   - platforms are configurable, default is linux/amd64
-# Build arguments, base images and tag naming are unchanged from upstream.
-
-name: 'Build restreamer latest images'
+name: "Build and publish ProjectBW Restreamer"
 
 on:
-    workflow_dispatch:
-        inputs:
-            multiarch:
-                description: 'Build every architecture the variant supports (linux/arm64 and linux/arm/v7 are emulated)'
-                type: boolean
-                default: true
-            push:
-                description: 'Push the resulting images to the registry'
-                type: boolean
-                default: true
-    workflow_call:
-        inputs:
-            multiarch:
-                description: 'Build every architecture the variant supports'
-                type: boolean
-                default: true
-            push:
-                description: 'Push the resulting images to the registry'
-                type: boolean
-                default: true
-    push:
-        tags:
-            - 'v*'
+  push:
+    branches: [main]
+    tags: ["v*"]
+  schedule:
+    - cron: "15 4 * * *"
+  workflow_dispatch:
+    inputs:
+      multiarch:
+        description: "Build every architecture supported by each image variant"
+        type: boolean
+        default: true
+      push:
+        description: "Publish the images to GitHub Container Registry"
+        type: boolean
+        default: true
 
 permissions:
-    contents: read
-    packages: write
+  contents: read
+  packages: write
 
 concurrency:
-    group: build-latest-${{ github.ref }}
-    cancel-in-progress: true
+  group: projectbw-restreamer-\${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-    versions:
-        name: 'Resolve UI and core versions'
-        runs-on: ubuntu-latest
-        timeout-minutes: 10
-        outputs:
-            uiversion: ${{ steps.restreamerui.outputs.version }}
-            bundleversion: ${{ steps.restreamerui.outputs.bundle }}
-            coreversion: ${{ steps.core.outputs.version }}
-            corealpine: ${{ steps.coretags.outputs.alpine }}
-            coreubuntu: ${{ steps.coretags.outputs.ubuntu }}
-        steps:
-            - name: Checkout restreamer-ui repo
-              uses: actions/checkout@v4
-              with:
-                  repository: datarhei/restreamer-ui
-                  path: ./ui
+  versions:
+    name: Resolve ProjectBW source revisions
+    runs-on: ubuntu-latest
+    outputs:
+      ui_version: \${{ steps.ui.outputs.version }}
+      bundle_version: \${{ steps.ui.outputs.bundle }}
+      ui_sha: \${{ steps.ui.outputs.sha }}
+      core_sha: \${{ steps.core.outputs.sha }}
+    steps:
+      - name: Checkout ProjectBW UI
+        uses: actions/checkout@v4
+        with:
+          repository: bwproject/restreamer-ui
+          ref: main
+          path: ui
 
-            - name: Get latest version and bundle from UI
-              id: restreamerui
-              run: |
-                  echo "version=$(cat ./ui/package.json | jq '.version' | sed 's/\"//g')" >> "$GITHUB_OUTPUT"
-                  echo "bundle=$(cat ./ui/package.json | jq '.bundle' | sed 's/\"//g' | sed 's/restreamer-v//g' )" >> "$GITHUB_OUTPUT"
+      - name: Read UI version
+        id: ui
+        working-directory: ui
+        run: |
+          echo "version=$(jq -r '.version' package.json)" >> "$GITHUB_OUTPUT"
+          echo "bundle=$(jq -r '.bundle | sub("^restreamer-v"; "")' package.json)" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-            - name: Checkout core repo
-              uses: actions/checkout@v4
-              with:
-                  repository: datarhei/core
-                  path: ./core
+      - name: Checkout ProjectBW Core
+        uses: actions/checkout@v4
+        with:
+          repository: bwproject/core
+          ref: main
+          path: core
 
-            - name: Get latest version from core
-              id: core
-              run: |
-                  echo "version=$(cat ./core/app/version.go | grep -E -o '(Major|Minor|Patch): [0-9]+,' | sed -E 's/^.*: ([0-9]+),.*$/\1/g' | paste -sd '.' - )" >> "$GITHUB_OUTPUT"
+      - name: Record Core revision
+        id: core
+        working-directory: core
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-            - name: Show versions
-              run: |
-                  echo "ui: ${{ steps.restreamerui.outputs.version }}"
-                  echo "bundle: ${{ steps.restreamerui.outputs.bundle }}"
-                  echo "core: ${{ steps.core.outputs.version }}"
+      - name: Show build inputs
+        run: |
+          echo "UI version: \${{ steps.ui.outputs.version }}"
+          echo "Bundle version: \${{ steps.ui.outputs.bundle }}"
+          echo "UI commit: \${{ steps.ui.outputs.sha }}"
+          echo "Core commit: \${{ steps.core.outputs.sha }}"
 
-            # Added in this fork: the core version in the git repository can be
-            # ahead of the published base images. Resolve a version whose images
-            # really exist on Docker Hub so the build does not fail on a 404.
-            - name: Resolve core base image versions
-              id: coretags
-              env:
-                  CORE_VERSION: ${{ steps.core.outputs.version }}
-              run: |
-                  set -euo pipefail
+  docker:
+    name: Build \${{ matrix.name }}
+    needs: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      SHOULD_PUSH: \${{ github.event_name != 'workflow_dispatch' || inputs.push }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: latest
+            prefix: ""
+            ffmpeg: ffmpeg6.1.1-alpine3.20
+            platforms: linux/amd64,linux/arm64,linux/arm/v7
+            platforms_single: linux/amd64
+          - name: rpi-latest
+            prefix: rpi-
+            ffmpeg: ffmpeg6.1.1-rpi-alpine3.20
+            platforms: linux/arm64,linux/arm/v7
+            platforms_single: linux/arm64
+          - name: vaapi-latest
+            prefix: vaapi-
+            ffmpeg: ffmpeg6.1.1-vaapi-ubuntu22.04
+            platforms: linux/amd64
+            platforms_single: linux/amd64
+          - name: cuda-latest
+            prefix: cuda-
+            ffmpeg: ffmpeg6.1.1-cuda-ubuntu22.04-cuda11.7.1
+            platforms: linux/amd64
+            platforms_single: linux/amd64
 
-                  exists() {
-                    code=$(curl -sS -o /dev/null -w '%{http_code}' \
-                      "https://hub.docker.com/v2/repositories/datarhei/base/tags/$1")
-                    [ "$code" = "200" ]
-                  }
+    steps:
+      - name: Checkout bundle repository
+        uses: actions/checkout@v4
 
-                  newest_for() {
-                    curl -fsS "https://hub.docker.com/v2/repositories/datarhei/base/tags?page_size=100&name=core" \
-                      | jq -r '.results[].name' \
-                      | grep -E "^core[0-9]+\.[0-9]+\.[0-9]+-$1\$" \
-                      | sort -V | tail -1 \
-                      | sed -E 's/^core([0-9]+\.[0-9]+\.[0-9]+)-.*$/\1/'
-                  }
+      - name: Checkout ProjectBW Core
+        uses: actions/checkout@v4
+        with:
+          repository: bwproject/core
+          ref: \${{ needs.versions.outputs.core_sha }}
+          path: core
 
-                  if exists "core${CORE_VERSION}-alpine3.20" && exists "core${CORE_VERSION}-ubuntu22.04"; then
-                    alpine="${CORE_VERSION}"
-                    ubuntu="${CORE_VERSION}"
-                    echo "Using core ${CORE_VERSION} as pinned in the source tree."
-                  else
-                    echo "::warning::core ${CORE_VERSION} images are not published on Docker Hub, falling back to the newest published release."
-                    alpine=$(newest_for 'alpine3\.20')
-                    ubuntu=$(newest_for 'ubuntu22\.04')
-                  fi
+      - name: Checkout ProjectBW UI
+        uses: actions/checkout@v4
+        with:
+          repository: bwproject/restreamer-ui
+          ref: \${{ needs.versions.outputs.ui_sha }}
+          path: ui
 
-                  if [ -z "${alpine}" ] || [ -z "${ubuntu}" ]; then
-                    echo "::error::Could not resolve core base image versions on Docker Hub."
-                    exit 1
-                  fi
+      - name: Prepare image name
+        id: image
+        run: echo "name=ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
 
-                  echo "alpine=${alpine}" >> "$GITHUB_OUTPUT"
-                  echo "ubuntu=${ubuntu}" >> "$GITHUB_OUTPUT"
-                  echo "core (alpine3.20): ${alpine}"
-                  echo "core (ubuntu22.04): ${ubuntu}"
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: \${{ steps.image.outputs.name }}
+          tags: |
+            type=raw,value=\${{ matrix.prefix }}latest
+            type=raw,value=\${{ matrix.prefix }}\${{ needs.versions.outputs.bundle_version }}
+            type=sha,prefix=\${{ matrix.prefix }}sha-,format=short
 
-    docker:
-        name: "Build ${{ matrix.prefix || 'default' }} image"
-        needs: versions
-        runs-on: ubuntu-latest
-        timeout-minutes: 120
-        env:
-            SHOULD_PUSH: ${{ github.event_name == 'push' || inputs.push }}
-        strategy:
-            fail-fast: false
-            matrix:
-                include:
-                    - ui: ${{ needs.versions.outputs.uiversion }}
-                      core: core${{ needs.versions.outputs.corealpine }}-alpine3.20
-                      ffmpeg: ffmpeg6.1.1-alpine3.20
-                      prefix:
-                      platforms: 'linux/amd64,linux/arm64,linux/arm/v7'
-                      platforms_single: 'linux/amd64'
-                    - ui: ${{ needs.versions.outputs.uiversion }}
-                      core: core${{ needs.versions.outputs.corealpine }}-alpine3.20
-                      ffmpeg: ffmpeg6.1.1-rpi-alpine3.20
-                      prefix: rpi-
-                      platforms: 'linux/arm64,linux/arm/v7'
-                      platforms_single: 'linux/arm64'
-                    - ui: ${{ needs.versions.outputs.uiversion }}
-                      core: core${{ needs.versions.outputs.coreubuntu }}-ubuntu22.04
-                      ffmpeg: ffmpeg6.1.1-vaapi-ubuntu22.04
-                      prefix: vaapi-
-                      platforms: 'linux/amd64'
-                      platforms_single: 'linux/amd64'
-                    - ui: ${{ needs.versions.outputs.uiversion }}
-                      core: core${{ needs.versions.outputs.coreubuntu }}-ubuntu22.04
-                      ffmpeg: ffmpeg6.1.1-cuda-ubuntu22.04-cuda11.7.1
-                      prefix: cuda-
-                      platforms: 'linux/amd64'
-                      platforms_single: 'linux/amd64'
-        steps:
-            - name: Checkout
-              uses: actions/checkout@v4
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: all
 
-            - name: Prepare registry image names
-              id: names
-              env:
-                  DOCKERHUB_IMAGE: ${{ vars.DOCKERHUB_IMAGE }}
-              run: |
-                  set -euo pipefail
-                  names="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
-                  if [ -n "${DOCKERHUB_IMAGE}" ]; then
-                    names="${names}"$'\n'"${DOCKERHUB_IMAGE}"
-                  fi
-                  {
-                    echo 'images<<__EOF__'
-                    echo "${names}"
-                    echo '__EOF__'
-                  } >> "$GITHUB_OUTPUT"
+      - name: Set up Docker Buildx
+        id: buildx
+        uses: docker/setup-buildx-action@v3
 
-            - name: Docker meta
-              id: meta
-              uses: docker/metadata-action@v5
-              with:
-                  images: ${{ steps.names.outputs.images }}
-                  tags: |
-                      type=raw,value=${{ matrix.prefix }}${{ needs.versions.outputs.bundleversion }}
-                      type=raw,value=${{ matrix.prefix }}latest
-                      type=sha,prefix=${{ matrix.prefix }}sha-,format=short
+      - name: Login to GitHub Container Registry
+        if: env.SHOULD_PUSH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: \${{ github.actor }}
+          password: \${{ secrets.GITHUB_TOKEN }}
 
-            - name: Set up QEMU
-              uses: docker/setup-qemu-action@v3
-              with:
-                  platforms: all
-
-            - name: Set up Docker Buildx
-              id: buildx
-              uses: docker/setup-buildx-action@v3
-
-            - name: Login to GitHub Container Registry
-              if: env.SHOULD_PUSH == 'true'
-              uses: docker/login-action@v3
-              with:
-                  registry: ghcr.io
-                  username: ${{ github.actor }}
-                  password: ${{ secrets.GITHUB_TOKEN }}
-
-            - name: Login to Docker Hub (optional)
-              if: env.SHOULD_PUSH == 'true' && vars.DOCKERHUB_IMAGE != ''
-              uses: docker/login-action@v3
-              with:
-                  username: ${{ secrets.DOCKERHUB_USERNAME }}
-                  password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-            - name: Build Multi-Arch
-              uses: docker/build-push-action@v6
-              with:
-                  builder: ${{ steps.buildx.outputs.name }}
-                  context: .
-                  file: ./Dockerfile
-                  build-args: |
-                      RESTREAMER_UI_IMAGE=datarhei/restreamer-ui:${{ matrix.ui }}
-                      CORE_IMAGE=datarhei/base:${{ matrix.core }}
-                      FFMPEG_IMAGE=datarhei/base:${{ matrix.ffmpeg }}
-                  platforms: ${{ (github.event_name == 'push' || inputs.multiarch) && matrix.platforms || matrix.platforms_single }}
-                  push: ${{ env.SHOULD_PUSH == 'true' }}
-                  tags: ${{ steps.meta.outputs.tags }}
-                  labels: ${{ steps.meta.outputs.labels }}
-                  cache-from: type=gha,scope=latest-${{ matrix.prefix || 'default' }}
-                  cache-to: type=gha,mode=max,scope=latest-${{ matrix.prefix || 'default' }}
+      - name: Build and publish ProjectBW image
+        uses: docker/build-push-action@v6
+        with:
+          builder: \${{ steps.buildx.outputs.name }}
+          context: .
+          file: ./Dockerfile.projectbw
+          contexts: |
+            core=./core
+            ui=./ui
+          build-args: |
+            FFMPEG_IMAGE=datarhei/base:\${{ matrix.ffmpeg }}
+          platforms: \${{ (github.event_name != 'workflow_dispatch' || inputs.multiarch) && matrix.platforms || matrix.platforms_single }}
+          push: \${{ env.SHOULD_PUSH == 'true' }}
+          tags: \${{ steps.meta.outputs.tags }}
+          labels: \${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=projectbw-\${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=projectbw-\${{ matrix.name }}
