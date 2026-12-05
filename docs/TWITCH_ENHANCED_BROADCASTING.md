@@ -1,4 +1,4 @@
-# Twitch Enhanced Broadcasting — implementation plan
+# Restreamer multitrack broadcasting — implementation plan
 
 Status: engineering specification; implementation is not yet present.
 
@@ -153,3 +153,67 @@ Fallback rules:
 - Twitch ingest endpoints: https://dev.twitch.tv/docs/video-broadcast/reference/ingest
 - OBS Studio 30.2 multitrack release notes: https://obsproject.com/blog/obs-studio-30-2-release-notes
 - OBS Studio source: https://github.com/obsproject/obs-studio
+
+
+## Custom RTMP / RTMPS multitrack support
+
+The same ingest-and-fan-out architecture must also support custom destinations, but **Enhanced RTMP must be opt-in per destination**. A destination being labelled “Custom RTMP” does not imply that its receiver supports E-RTMP or multitrack media.
+
+### Per-destination output modes
+
+Add these modes to every Custom RTMP/RTMPS destination:
+
+- **Auto (recommended):** use Enhanced RTMP only when the destination has an explicitly configured/verified E-RTMP capability profile; otherwise use Classic RTMP.
+- **Enhanced RTMP (E-RTMP):** require an explicitly selected compatible receiver profile and fail with a clear error if the receiver cannot be verified/configured for it.
+- **Classic RTMP:** send one conventional H.264 video + AAC audio program, preserving compatibility with conventional RTMP ingest servers.
+
+Do not attempt to infer E-RTMP support merely from a successful TCP connection, an RTMP handshake, the destination URL, or the presence of a custom stream key. RTMP has no universal capability-discovery mechanism that proves a server accepts multitrack Enhanced RTMP.
+
+### Custom destination configuration
+
+For each custom destination, expose:
+
+- Protocol and URL: RTMP or RTMPS.
+- Output mode: Auto / Enhanced RTMP / Classic RTMP.
+- Receiver compatibility profile: built-in verified profile or user-defined profile, with an explicit warning that custom profiles are operator-supplied and not automatically validated.
+- Track policy: use negotiated/configured track set, or select a single compatible rendition for Classic RTMP.
+- Classic fallback: enabled by default in Auto mode; disabled/ignored when the user explicitly requires Enhanced RTMP.
+- Video/audio codec and encoder policy for Classic mode, with H.264 + AAC as the safe compatibility default.
+- Connection and per-track status, including whether the destination is receiving multitrack or classic output.
+
+Never send AV1/HEVC or multiple video tracks to a conventional RTMP destination unless its exact ingest contract explicitly supports them. Do not silently transcode or downgrade when the selected mode is Enhanced RTMP and fallback is disabled.
+
+### OBS ingest and fan-out behavior
+
+OBS should publish one supported ingest session to Restreamer. Restreamer should preserve the incoming multitrack structure where the ingest protocol and implementation support it, then create an independent output pipeline for each destination:
+
+- Twitch Enhanced Broadcasting: use Twitch-specific negotiation and its negotiated track configuration.
+- E-RTMP custom destination: use only that destination's verified receiver profile and supported track/codec configuration.
+- Classic Custom RTMP: select or transcode to one H.264 + AAC output.
+- Existing destinations: retain their current behavior unless explicitly configured otherwise.
+
+Do not create three unrelated RTMP pushes to simulate a single multitrack Enhanced RTMP session. Multitrack means multiple synchronized renditions carried according to the receiver's E-RTMP contract. Independent outputs are a separate compatibility feature and must be labelled as such if ever added.
+
+### Capability profiles and safety
+
+A receiver profile must be explicit, versioned, and testable. It should define at minimum:
+
+- E-RTMP protocol variant and required handshake/control messages.
+- Supported video/audio codecs and codec-configuration signaling.
+- Track identifiers, track metadata, timestamps, keyframe alignment, and packet framing.
+- Maximum track count, resolution, frame rate, and aggregate bitrate.
+- Authentication and reconnect semantics.
+- Whether audio is shared or repeated and how synchronization is represented.
+
+Do not claim generic E-RTMP compatibility from a codec list alone. Different receivers may implement different protocol subsets or versions. Keep unverified custom profiles behind an experimental feature flag and require an operator acknowledgement before enabling them.
+
+### Additional acceptance criteria for Custom RTMP
+
+11. Every Custom RTMP/RTMPS destination independently selects Auto, Enhanced RTMP, or Classic RTMP.
+12. Auto mode never assumes E-RTMP support without an explicit verified receiver profile.
+13. Classic RTMP sends a single H.264 + AAC program and remains compatible with conventional receivers.
+14. Enhanced mode sends multitrack only according to the selected receiver's verified protocol profile.
+15. A failure or fallback on one custom destination does not interrupt Twitch or any other destination.
+16. The UI clearly distinguishes multitrack E-RTMP from multiple independent RTMP outputs.
+17. Tests cover unsupported receiver profiles, protocol mismatch, authentication failure, track negotiation, classic fallback, and destination isolation.
+
