@@ -56,3 +56,9 @@ respective owners. The Apache License 2.0 does not grant permission to use trade
 names, trademarks, service marks or product names. This repository is an
 unofficial Russian-language documentation fork. It is not affiliated with,
 endorsed by, or supported by datarhei GmbH.
+
+7. README.md
+   Added a Russian-language guide to Twitch Enhanced Broadcasting, including
+   OBS Studio and XSplit setup, the distinction between direct Twitch ingest
+   and Restreamer relay workflows, and a note that claims about a complete
+   Twitch transcoding shutdown across the CIS are unconfirmed.
