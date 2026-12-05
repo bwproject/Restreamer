@@ -157,7 +157,7 @@ jobs:
           builder: ${{ steps.buildx.outputs.name }}
           context: .
           file: ./Dockerfile.projectbw
-          contexts: |
+          build-contexts: |
             core=./core
             ui=./ui
           build-args: |
