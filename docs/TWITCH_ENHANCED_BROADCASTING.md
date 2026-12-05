@@ -26,6 +26,20 @@ This repository is the Docker bundle/build wrapper, not the complete Restreamer 
 
 Consequently, a functional implementation cannot be made safely in this bundle repository alone. The UI and core must be forked and changed in their respective source repositories; this repository must then pin and build those forked components. Do not claim that adding a README option or a Docker environment variable implements the feature.
 
+## Existing Source UI and requested rendition set
+
+The existing Source section (RTMP/SRT input selection and input controls) is retained. The feature extends the **Encoding** section of the Twitch destination; it must not replace or duplicate the current source configuration.
+
+The requested preferred rendition set is:
+
+- **2K / 1440p** — Twitch 2K tier; use HEVC only when the negotiated Twitch configuration explicitly requests/supports it.
+- **1080p** — Full HD rendition.
+- **720p** — HD rendition.
+
+These are requested/preferred renditions, not hardcoded guarantees. Twitch automatic stream configuration is authoritative: it may return a different number of tracks, resolutions, frame rates, codecs, and bitrates according to account eligibility, GPU/encoder capabilities, host resources, and available upload bandwidth. The UI must display the actual negotiated track set before/when broadcasting. Twitch currently limits 2K streaming to Affiliates and Partners; Enhanced Broadcasting itself is available to all streamers. If the account is not eligible for 2K, do not attempt to force 1440p: continue with the compatible negotiated 1080p/720p-or-lower tracks and report why 2K was omitted.
+
+**Important distinction:** 2K is 2560×1440 (1440p), not 2048×1080. The output profiles should be labeled 1440p / 1080p / 720p.
+
 ## Intended user experience
 
 Add an output-level setting to the Twitch destination:
@@ -38,7 +52,7 @@ Add an output-level setting to the Twitch destination:
 - **Status:** Negotiating, Enhanced active, Standard fallback, Failed.
 - Show the reason when Enhanced mode is unavailable or falls back.
 
-The UI must make it clear that track count, rendition resolutions, frame rates, codecs, and bitrates are negotiated values. Do not promise fixed 1080p/720p/480p renditions.
+The UI must make it clear that track count, rendition resolutions, frame rates, codecs, and bitrates are negotiated values. Show the requested 1440p/1080p/720p set separately from the actual Twitch-approved track set; never promise fixed renditions.
 
 ## Processing architecture
 
