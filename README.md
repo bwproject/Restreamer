@@ -270,9 +270,9 @@ Workflows:
 
 | Workflow | Когда запускается | Что делает |
 |---|---|---|
-| `CI: build image` | push в `main`/`2.x`, pull request | собирает образ и прогоняет smoke-тест (FFmpeg, раскладка `/core`) |
-| `Build restreamer latest images` | вручную, push тега `v*` | собирает 4 варианта (default, rpi, vaapi, cuda) и публикует в GHCR |
-| `Build restreamer dev images` | вручную, ежедневно в 05:37 UTC | собирает dev-варианты и публикует теги `*-dev` |
+| `CI: build ProjectBW image` | push в `main`, pull request, ручной запуск | собирает контейнер из исходников ProjectBW Core/UI и запускает smoke-тесты |
+| `Build and publish ProjectBW Restreamer` | push в `main`, push тега `v*`, ежедневно в 04:15 UTC или вручную | собирает 4 варианта (default, rpi, vaapi, cuda) из `bwproject/core` и `bwproject/restreamer-ui`, затем публикует в GHCR |
+| `Build restreamer dev images` | вручную, ежедневно в 05:37 UTC | собирает upstream dev-варианты и публикует теги `*-dev` |
 
 Каждый вариант собирается только под те архитектуры, которые есть у его базовых
 образов: default — `linux/amd64`, `linux/arm64`, `linux/arm/v7`; rpi — arm64/armv7;
@@ -280,9 +280,7 @@ vaapi и cuda — amd64. Arch-и, отличные от amd64, собирают�
 запуске можно снять флажок `multiarch` — тогда каждый вариант соберётся под одну
 архитектуру и сборка пройдёт быстрее.
 
-Все сборки идут на стандартных GitHub-раннерах (`ubuntu-latest`), никакие
-self-hosted раннеры и секреты не требуются: для GHCR используется встроенный
-`GITHUB_TOKEN`. Если дополнительно нужен Docker Hub, задайте переменную
+Сборки ProjectBW latest идут на стандартных GitHub-раннерах (`ubuntu-latest`). Для GHCR используется встроенный `GITHUB_TOKEN`. Workflow фиксирует SHA исходников Core/UI на момент сборки, чтобы оба этапа не разошлись по версиям. Dev workflow пока сохраняет отдельную upstream-схему сборки. Если дополнительно нужен Docker Hub, задайте переменную
 репозитория `DOCKERHUB_IMAGE` (например, `bwproject/restreamer`) и секреты
 `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN`.
 
