@@ -217,3 +217,35 @@ Do not claim generic E-RTMP compatibility from a codec list alone. Different rec
 16. The UI clearly distinguishes multitrack E-RTMP from multiple independent RTMP outputs.
 17. Tests cover unsupported receiver profiles, protocol mismatch, authentication failure, track negotiation, classic fallback, and destination isolation.
 
+
+
+## Source-code reconnaissance (2026-12-05)
+
+The upstream source repositories have now been located and inspected:
+
+- UI: `datarhei/restreamer-ui` (current inspected package version 1.14.0, bundle target Restreamer 2.12.0).
+- Core: `datarhei/core` (Go module `github.com/datarhei/core/v16`).
+- The ProjectBW bundle repository currently has only `main` and `feature/twitch-enhanced-broadcasting` branches; no separate ProjectBW UI/Core source branches were found.
+
+### Findings that affect implementation
+
+1. The upstream Twitch destination component is `src/views/Publication/Services/Twitch.js`. It currently constructs a classic single-output RTMP/FLV URL and declares H.264 as its video codec. It has no Twitch Enhanced Broadcasting negotiation or multitrack UI.
+2. The generic custom RTMP destination component is `src/views/Publication/Services/RTMP.js`. It already exposes protocol/address/stream key and FFmpeg RTMP options. It conditionally adds FFmpeg's `-rtmp_enhanced_codecs` option for HEVC/AV1/VP9 when FFmpeg major version is 6 or later. This is codec capability signaling for the RTMP output path; **it is not proof of Enhanced RTMP multitrack support** and must not be presented as such.
+3. The Core RTMP ingest implementation is `rtmp/rtmp.go`. It uses `github.com/datarhei/joy4`, reads `conn.Streams()`, stores a packet queue and copies packets with `avutil.CopyPackets`. Its current channel model records only whether audio/video exists and does not model independent synchronized video renditions, track IDs, or E-RTMP track metadata.
+4. Restreamer Core's publication/encoding pipeline is based on independent FFmpeg processes and process configurations (for example `restream/app/process.go`). This is a plausible foundation for classic per-destination transcode/fan-out, but does not by itself provide Twitch's multitrack negotiation or E-RTMP packetization.
+
+### Consequence
+
+Do not implement the feature by simply adding a dropdown to `Twitch.js`, enabling `-rtmp_enhanced_codecs`, or creating three ordinary RTMP publications. Those changes would not provide Twitch Enhanced Broadcasting or a true E-RTMP multitrack session.
+
+The next implementation work must be made in writable ProjectBW forks of both source repositories:
+
+- UI fork: extend Twitch and generic RTMP destination settings, preserving the existing source controls and generic RTMP behavior.
+- Core fork: add a protocol-aware ingest/track model and destination-specific E-RTMP output path, while retaining FFmpeg-based Classic RTMP output and isolated fallback.
+- Bundle fork: pin the UI/Core fork commits and build the image from those forks rather than upstream floating images.
+
+### Access status / safe handoff
+
+The connected GitHub integration currently grants read-only access to the upstream `datarhei/restreamer-ui` and `datarhei/core` repositories. Write access is available to `bwproject/Restreamer`, but no writable ProjectBW UI/Core forks currently exist in the organization. The Termalin server connector is also unavailable in this session because its Pro trial has ended. No deployed containers, server files, or live services have been changed.
+
+When the writable source forks are created/available, preserve the current upstream base and layer the existing Source UI changes on top before implementing the destination feature. Do not copy guessed files into the bundle as a substitute for the real source changes.
