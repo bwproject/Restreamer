@@ -21,7 +21,7 @@ COPY --from=core . /dist/core
 WORKDIR /dist/core
 RUN go mod download && make release && make import && make ffmigrate
 
-FROM ${UI_BUILD_IMAGE} AS ui-builder
+FROM --platform=$BUILDPLATFORM ${UI_BUILD_IMAGE} AS ui-builder
 COPY --from=ui . /ui
 WORKDIR /ui
 RUN yarn install --frozen-lockfile && PUBLIC_URL=./ yarn build
