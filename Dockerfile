@@ -7,6 +7,7 @@ FROM --platform=$BUILDPLATFORM $GOLANG_IMAGE AS builder
 
 ARG TARGETOS TARGETARCH TARGETVARIANT
 ENV GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=$TARGETVARIANT
+ENV GOFLAGS=-mod=mod
 
 COPY . /dist/core
 
@@ -15,6 +16,7 @@ RUN apk add \
 	make
 
 RUN cd /dist/core && \
+	go mod download && \
 	make release && \
 	make import && \
 	make ffmigrate
