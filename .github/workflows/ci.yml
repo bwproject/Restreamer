@@ -44,7 +44,7 @@ jobs:
         with:
           context: .
           file: ./Dockerfile.projectbw
-          contexts: |
+          build-contexts: |
             core=./core
             ui=./ui
           build-args: |
