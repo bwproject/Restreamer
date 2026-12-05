@@ -62,3 +62,10 @@ endorsed by, or supported by datarhei GmbH.
    OBS Studio and XSplit setup, the distinction between direct Twitch ingest
    and Restreamer relay workflows, and a note that claims about a complete
    Twitch transcoding shutdown across the CIS are unconfirmed.
+
+8. docs/TWITCH_ENHANCED_BROADCASTING.md
+   Added an engineering specification for per-destination Twitch Enhanced
+   Broadcasting, automatic standard-output fallback, security, processing
+   architecture, acceptance criteria, and the required upstream UI/core work.
+   This document is a plan only; it does not claim that the feature has been
+   implemented in the bundle.
