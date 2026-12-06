@@ -185,8 +185,11 @@ func (c *Client) GetClientConfiguration(ctx context.Context, request Request) (*
 
 func (c *Configuration) Validate() error {
 	if c == nil { return errors.New("twitch: empty configuration") }
-	if c.Status != nil && c.Status.Result != "" && c.Status.Result != "success" {
-		return fmt.Errorf("twitch: configuration status is %q", c.Status.Result)
+	if c.Status != nil && c.Status.Result == "error" {
+		return fmt.Errorf("twitch: configuration status is error: %s", c.Status.HTMLEnUS)
+	}
+	if c.Status != nil && c.Status.Result != "" && c.Status.Result != "success" && c.Status.Result != "warning" {
+		return fmt.Errorf("twitch: unsupported configuration status %q", c.Status.Result)
 	}
 	if len(c.IngestEndpoints) == 0 { return errors.New("twitch: configuration contains no ingest endpoints") }
 	hasRTMP := false
@@ -224,4 +227,68 @@ func (c *Configuration) PreferredIngestEndpoint() (IngestEndpoint, error) {
 		if strings.EqualFold(endpoint.Protocol, "RTMP") { return endpoint, nil }
 	}
 	return IngestEndpoint{}, errors.New("twitch: no usable ingest endpoint")
+}
+
+
+// BuildIngestURL creates the single E-RTMP publish URL returned by Twitch.
+// Twitch may return a per-session authentication token; when present it replaces
+// the supplied stream key. Query parameters attached to the user's stream key
+// (for example bandwidthtest=1) and the negotiated clientConfigId are preserved.
+func (c *Configuration) BuildIngestURL(endpoint IngestEndpoint, streamKey string) (string, error) {
+	if strings.TrimSpace(streamKey) == "" {
+		return "", errors.New("twitch: stream key is required")
+	}
+	protocol := strings.ToLower(endpoint.Protocol)
+	if protocol != "rtmp" && protocol != "rtmps" {
+		return "", fmt.Errorf("twitch: unsupported ingest protocol %q", endpoint.Protocol)
+	}
+	if strings.TrimSpace(endpoint.URLTemplate) == "" {
+		return "", errors.New("twitch: ingest URL template is empty")
+	}
+
+	key := streamKey
+	keyQuery := ""
+	if i := strings.IndexByte(key, '?'); i >= 0 {
+		key, keyQuery = key[:i], key[i+1:]
+	}
+	if key == "" {
+		return "", errors.New("twitch: stream key is empty")
+	}
+
+	authentication := key
+	if endpoint.Authentication != nil && strings.TrimSpace(*endpoint.Authentication) != "" {
+		authentication = *endpoint.Authentication
+	}
+
+	rawURL := strings.ReplaceAll(endpoint.URLTemplate, "{stream_key}", authentication)
+	if strings.Contains(rawURL, "{stream_key}") {
+		return "", errors.New("twitch: ingest URL contains an unresolved stream key placeholder")
+	}
+	if !strings.Contains(endpoint.URLTemplate, "{stream_key}") {
+		rawURL = strings.TrimRight(rawURL, "/") + "/" + authentication
+	}
+
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Host == "" || strings.ToLower(u.Scheme) != protocol {
+		return "", errors.New("twitch: invalid ingest URL template")
+	}
+	if keyQuery != "" {
+		extra, err := url.ParseQuery(keyQuery)
+		if err != nil {
+			return "", fmt.Errorf("twitch: invalid stream key query: %w", err)
+		}
+		query := u.Query()
+		for name, values := range extra {
+			for _, value := range values {
+				query.Add(name, value)
+			}
+		}
+		u.RawQuery = query.Encode()
+	}
+	if c != nil && c.Meta.ConfigID != "" {
+		query := u.Query()
+		query.Set("clientConfigId", c.Meta.ConfigID)
+		u.RawQuery = query.Encode()
+	}
+	return u.String(), nil
 }
