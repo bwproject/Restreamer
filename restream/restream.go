@@ -1060,6 +1060,15 @@ func (r *restream) startProcess(id string) error {
 		return fmt.Errorf("max. number of running processes (%d) reached", r.maxProc)
 	}
 
+	for _, output := range task.process.Config.Output {
+		if output.TwitchEnhanced != nil && output.TwitchEnhanced.Enabled {
+			if err := r.prepareTwitchEnhanced(task); err != nil {
+				return err
+			}
+			break
+		}
+	}
+
 	task.process.Order = "start"
 
 	task.ffmpeg.Start()
