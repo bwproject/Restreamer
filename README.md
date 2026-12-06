@@ -322,3 +322,16 @@ Copyright 2022 FOSS GmbH и участники проекта. Все права
 ## Коммерческие вопросы
 
 **Мы предоставляем поддержку коммерческих задач: профессиональный саппорт, гибкую разработку и консалтинг.** Если у вас есть коммерческий запрос — будь то ошибка или доработка функциональности, — напишите напрямую на support@datarhei.com.
+
+
+## ProjectBW Enhanced RTMP: OBS plugin for custom Restreamer ingest
+
+Для отправки **Enhanced Broadcasting (E-RTMP) из OBS непосредственно в Custom RTMP Restreamer** предназначен отдельный companion-плагин [ProjectBW Enhanced RTMP for OBS](https://github.com/bwproject/obs-enhanced-rtmp).
+
+- Плагин разрабатывается специально для **ProjectBW Restreamer**: он должен включать Enhanced RTMP для пользовательского RTMP/RTMPS адреса, без привязки к Twitch.
+- Для обычной одиночной RTMP-трансляции плагин не нужен.
+- Для многодорожечного Enhanced RTMP workflow через OBS → Restreamer плагин будет необходим: стандартный режим Custom RTMP в OBS сам по себе не предоставляет независимую от Twitch настройку Enhanced Broadcasting.
+- Enhanced RTMP использует адреса `rtmp://` или `rtmps://`; отдельная схема `ertmp://` не требуется.
+- Для работы многодорожечного режима сам Restreamer Core также должен принимать и сохранять все Enhanced RTMP дорожки. Наличие плагина OBS не заменяет поддержку протокола на стороне сервера.
+
+**Важно:** плагин находится в разработке. До публикации совместимого релиза используйте обычный RTMP вход либо прямой Enhanced Broadcasting в Twitch.
