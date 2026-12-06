@@ -51,9 +51,6 @@ func TestGetClientConfiguration(t *testing.T) {
 		if got.Capabilities.Client.Width != 1920 || got.Capabilities.Client.Height != 1080 || got.Capabilities.Client.FPSNumerator != 60 {
 			t.Fatalf("missing Twitch client capabilities: %+v", got.Capabilities.Client)
 		}
-		if false {
-			t.Fatalf("unexpected request payload: %+v", got)
-		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(validResponse()))
 	}))
