@@ -117,6 +117,12 @@ func (c *Configuration) BuildFFmpegOutput(endpoint IngestEndpoint, streamKey, in
 	}
 
 	audio := c.AudioConfigurations.Live[0]
+	if !strings.EqualFold(audio.Codec, "aac") {
+		return out, fmt.Errorf("twitch: unsupported live audio codec %q (AAC is required)", audio.Codec)
+	}
+	if audio.Channels != 1 && audio.Channels != 2 {
+		return out, fmt.Errorf("twitch: unsupported live audio channel count %d (mono or stereo is required)", audio.Channels)
+	}
 	audioConfig := audioSettings{Bitrate: 160}
 	if len(audio.Settings) != 0 {
 		if err := json.Unmarshal(audio.Settings, &audioConfig); err != nil {
@@ -125,7 +131,6 @@ func (c *Configuration) BuildFFmpegOutput(endpoint IngestEndpoint, streamKey, in
 	}
 	if audioConfig.Bitrate < 32 || audioConfig.Bitrate > 512 { audioConfig.Bitrate = 160 }
 	channels := audio.Channels
-	if channels != 1 && channels != 2 { channels = 2 }
 
 	options = append(options,
 		"-map", inputAudioMap,
