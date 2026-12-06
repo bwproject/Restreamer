@@ -12,11 +12,12 @@ jobs:
   dispatch:
     name: Trigger Restreamer latest rebuild
     runs-on: ubuntu-latest
-    if: ${{ secrets.PROJECTBW_RESTREAMER_DISPATCH_TOKEN != '' }}
+    env:
+      GH_TOKEN: ${{ secrets.PROJECTBW_RESTREAMER_DISPATCH_TOKEN }}
     steps:
       - name: Dispatch bundle rebuild
+        if: ${{ env.GH_TOKEN != '' }}
         env:
-          GH_TOKEN: ${{ secrets.PROJECTBW_RESTREAMER_DISPATCH_TOKEN }}
           SOURCE_SHA: ${{ github.sha }}
         run: |
           payload=$(jq -n --arg sha "$SOURCE_SHA" --arg repo "bwproject/core" '{event_type:"projectbw-core-updated",client_payload:{source_repository:$repo,source_sha:$sha}}')
