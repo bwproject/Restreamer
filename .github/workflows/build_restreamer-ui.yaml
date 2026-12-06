@@ -1,6 +1,8 @@
 name: 'Build main restreamer-ui'
 
 on:
+    push:
+        branches: [main]
     workflow_dispatch:
 
 jobs:
