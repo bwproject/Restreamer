@@ -62,8 +62,9 @@ func (r *restream) prepareTwitchEnhanced(t *task) error {
 	}
 
 	settings := output.TwitchEnhanced
+	requestKey := strings.SplitN(streamKey, "?", 2)[0]
 	request := twitch.NewHostRequest(
-		streamKey,
+		requestKey,
 		settings.CanvasWidth,
 		settings.CanvasHeight,
 		settings.FramerateNumerator,
