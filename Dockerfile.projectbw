@@ -6,7 +6,7 @@
 
 ARG CORE_BUILD_IMAGE=golang:1.23-alpine3.20
 ARG UI_BUILD_IMAGE=node:21-alpine3.20
-ARG FFMPEG_IMAGE=datarhei/base:ffmpeg6.1.1-alpine3.20
+ARG FFMPEG_IMAGE=datarhei/base:ffmpeg8.1.1-alpine3.23
 
 FROM --platform=$BUILDPLATFORM ${CORE_BUILD_IMAGE} AS core-builder
 ARG TARGETOS
