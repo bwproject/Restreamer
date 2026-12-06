@@ -6,7 +6,7 @@
 
 ARG RESTREAMER_UI_IMAGE=datarhei/restreamer-ui:latest
 ARG CORE_IMAGE=datarhei/base:alpine-core-latest
-ARG FFMPEG_IMAGE=datarhei/base:alpine-ffmpeg-latest
+ARG FFMPEG_IMAGE=datarhei/base:ffmpeg8.1.1-alpine3.23
 
 FROM $RESTREAMER_UI_IMAGE AS restreamer-ui
 FROM $CORE_IMAGE AS core
