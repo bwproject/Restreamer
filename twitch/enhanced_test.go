@@ -26,6 +26,7 @@ func testRequest() Request {
 		Authentication: "test-stream-key",
 		Client: ClientInfo{Name: "restreamer", Version: "test", SupportedCodecs: []string{"h264"}},
 		Capabilities: Capabilities{
+			Client: ClientCapabilities{CanvasWidth: 1920, CanvasHeight: 1080, Width: 1920, Height: 1080, FPSNumerator: 60, FPSDenominator: 1, Name: "restreamer", Version: "test", VODTrackAudio: false},
 			CPU: CPU{PhysicalCores: 4, LogicalCores: 8},
 			Memory: Memory{Total: 8 << 30, Free: 4 << 30},
 			System: System{Name: "Linux", Version: "test", Bits: 64},
@@ -45,6 +46,12 @@ func TestGetClientConfiguration(t *testing.T) {
 		var got Request
 		if err := json.NewDecoder(r.Body).Decode(&got); err != nil { t.Fatal(err) }
 		if got.Service != "IVS" || got.SchemaVersion != SchemaVersion || got.Authentication != "test-stream-key" {
+			t.Fatalf("unexpected request envelope: %+v", got)
+		}
+		if got.Capabilities.Client.Width != 1920 || got.Capabilities.Client.Height != 1080 || got.Capabilities.Client.FPSNumerator != 60 {
+			t.Fatalf("missing Twitch client capabilities: %+v", got.Capabilities.Client)
+		}
+		if false {
 			t.Fatalf("unexpected request payload: %+v", got)
 		}
 		w.Header().Set("Content-Type", "application/json")
