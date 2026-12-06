@@ -67,3 +67,20 @@ func TestBuildFFmpegOutputRejectsUnsupportedVideoCodec(t *testing.T) {
 		t.Fatal("expected unsupported negotiated video codec to be rejected")
 	}
 }
+
+func TestNormalizeX264Preset(t *testing.T) {
+	tests := map[string]string{
+		"p1": "ultrafast",
+		"p3": "veryfast",
+		"p5": "fast",
+		"p6": "medium",
+		"p7": "slow",
+		"superfast": "superfast",
+		"unknown": "veryfast",
+	}
+	for input, want := range tests {
+		if got := normalizeX264Preset(input); got != want {
+			t.Errorf("normalizeX264Preset(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
