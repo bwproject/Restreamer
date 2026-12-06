@@ -22,7 +22,10 @@ func NewHostRequest(streamKey string, width, height, fpsNumerator, fpsDenominato
 
 	total, free := hostMemory()
 	cpuName := hostCPUName()
-	release := hostKernelRelease()
+	distro, distroRelease := hostDistribution()
+	kernelRelease := hostKernelRelease()
+	kernelVersion := hostKernelVersion()
+	systemVersion := "Linux " + kernelRelease + " " + kernelVersion
 	bits := strconv.IntSize
 
 	request := Request{
@@ -38,9 +41,9 @@ func NewHostRequest(streamKey string, width, height, fpsNumerator, fpsDenominato
 			CPU: CPU{PhysicalCores: int32(physical), LogicalCores: int32(logical), Name: &cpuName},
 			Memory: Memory{Total: total, Free: free},
 			System: System{
-				Version: runtime.GOOS,
-				Name: runtime.GOOS,
-				Release: release,
+				Version: systemVersion,
+				Name: distro,
+				Release: distroRelease,
 				Bits: bits,
 				ARM: runtime.GOARCH == "arm" || runtime.GOARCH == "arm64",
 			},
@@ -121,5 +124,28 @@ func hostCPUName() string {
 func hostKernelRelease() string {
 	data, err := os.ReadFile("/proc/sys/kernel/osrelease")
 	if err != nil { return runtime.Version() }
+	return strings.TrimSpace(string(data))
+}
+
+
+func hostDistribution() (string, string) {
+	data, err := os.ReadFile("/etc/os-release")
+	if err != nil { return "Linux-based distribution", "unknown" }
+	values := make(map[string]string)
+	for _, line := range strings.Split(string(data), "\n") {
+		parts := strings.SplitN(line, "=", 2)
+		if len(parts) != 2 { continue }
+		values[parts[0]] = strings.Trim(strings.TrimSpace(parts[1]), "\"'")
+	}
+	name := values["NAME"]
+	if name == "" { name = "Linux-based distribution" }
+	release := values["VERSION_ID"]
+	if release == "" { release = "unknown" }
+	return name, release
+}
+
+func hostKernelVersion() string {
+	data, err := os.ReadFile("/proc/version")
+	if err != nil { return "" }
 	return strings.TrimSpace(string(data))
 }
