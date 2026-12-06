@@ -37,10 +37,22 @@ type ClientInfo struct {
 	SupportedCodecs []string `json:"supported_codecs"`
 }
 type Capabilities struct {
+	Client ClientCapabilities `json:"client"`
 	CPU CPU `json:"cpu"`
 	Memory Memory `json:"memory"`
 	System System `json:"system"`
 	GPU []GPU `json:"gpu,omitempty"`
+}
+type ClientCapabilities struct {
+	CanvasWidth uint32 `json:"canvas_width"`
+	CanvasHeight uint32 `json:"canvas_height"`
+	Width uint32 `json:"width"`
+	Height uint32 `json:"height"`
+	FPSNumerator uint32 `json:"fps_numerator"`
+	FPSDenominator uint32 `json:"fps_denominator"`
+	Name string `json:"name"`
+	Version string `json:"version"`
+	VODTrackAudio bool `json:"vod_track_audio"`
 }
 type CPU struct {
 	PhysicalCores int32 `json:"physical_cores"`
