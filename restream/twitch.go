@@ -115,11 +115,23 @@ func (r *restream) prepareTwitchEnhanced(t *task) error {
 	t.parser = parser
 	t.ffmpeg = ffmpegProcess
 
+	var trackLabels []string
+	for _, track := range negotiated.EncoderConfigurations {
+		fps := "unknown"
+		if track.Framerate != nil && track.Framerate.Denominator != 0 {
+			fps = fmt.Sprintf("%.2f", float64(track.Framerate.Numerator)/float64(track.Framerate.Denominator))
+		}
+		trackLabels = append(trackLabels, fmt.Sprintf("%dx%d@%sfps", track.Width, track.Height, fps))
+	}
+	t.logger.WithFields(log.Fields{
+		"tracks": strings.Join(trackLabels, ", "),
+		"config_id": negotiated.Meta.ConfigID,
+	}).Info().Log("Twitch Enhanced Broadcasting configuration negotiated")
+
 	r.logger.WithFields(log.Fields{
 		"process": t.id,
 		"tracks": len(negotiated.EncoderConfigurations),
-		"config_id": negotiated.Meta.ConfigID,
-	}).Info().Log("Twitch Enhanced Broadcasting configuration negotiated")
+	}).Info().Log("Twitch Enhanced Broadcasting output prepared")
 
 	return nil
 }
