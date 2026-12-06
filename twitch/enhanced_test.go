@@ -119,3 +119,34 @@ func TestValidateAllowsNonFatalWarning(t *testing.T) {
 		t.Fatalf("warning status must remain non-fatal: %v", err)
 	}
 }
+
+
+func TestBuildFFmpegOutputCreatesOneMultitrackDestination(t *testing.T) {
+	response := validResponse()
+	response = strings.Replace(response,
+		`"encoder_configurations":[{"type":"obs_x264","width":1920,"height":1080,"canvas_index":0,"settings":{}}]`,
+		`"encoder_configurations":[{"type":"obs_x264","width":1920,"height":1080,"framerate":{"numerator":60,"denominator":1},"canvas_index":0,"settings":{"bitrate":6000,"profile":"high","keyint_sec":2}},{"type":"obs_x264","width":1280,"height":720,"framerate":{"numerator":30,"denominator":1},"canvas_index":0,"settings":{"bitrate":3000,"profile":"high","keyint_sec":2}}]`, 1)
+	var config Configuration
+	if err := json.Unmarshal([]byte(response), &config); err != nil { t.Fatal(err) }
+	endpoint, err := config.PreferredIngestEndpoint()
+	if err != nil { t.Fatal(err) }
+	out, err := config.BuildFFmpegOutput(endpoint, "live_test_key", "0:0", "0:1")
+	if err != nil { t.Fatal(err) }
+	if !strings.HasPrefix(out.Address, "rtmps://") { t.Fatalf("expected secure Twitch endpoint, got %q", out.Address) }
+	joined := strings.Join(out.Options, " ")
+	for _, expected := range []string{"split=2", "scale=1920:1080", "scale=1280:720", "-map [teb_v_0]", "-map [teb_v_1]", "-map 0:1", "-rtmp_enhanced_codecs", "-f flv"} {
+		if !strings.Contains(joined, expected) { t.Fatalf("missing %q in options: %s", expected, joined) }
+	}
+	if strings.Count(joined, "-f flv") != 1 { t.Fatalf("expected one FLV output, got %s", joined) }
+}
+
+func TestBuildFFmpegOutputRejectsUnsupportedEncoder(t *testing.T) {
+	var config Configuration
+	if err := json.Unmarshal([]byte(validResponse()), &config); err != nil { t.Fatal(err) }
+	config.EncoderConfigurations[0].Type = "obs_av1"
+	endpoint, err := config.PreferredIngestEndpoint()
+	if err != nil { t.Fatal(err) }
+	if _, err := config.BuildFFmpegOutput(endpoint, "live_key", "0:0", "0:1"); err == nil {
+		t.Fatal("expected unsupported encoder to be rejected")
+	}
+}
