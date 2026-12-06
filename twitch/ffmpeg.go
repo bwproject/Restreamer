@@ -91,7 +91,7 @@ func (c *Configuration) BuildFFmpegOutput(endpoint IngestEndpoint, streamKey, in
 		}
 		if settings.KeyintSec < 1 || settings.KeyintSec > 10 { settings.KeyintSec = 2 }
 		if settings.Profile == "" { settings.Profile = "high" }
-		if settings.Preset == "" { settings.Preset = "veryfast" }
+		settings.Preset = normalizeX264Preset(settings.Preset)
 		fpsNum, fpsDen := uint32(60), uint32(1)
 		if encoder.Framerate != nil {
 			fpsNum, fpsDen = encoder.Framerate.Numerator, encoder.Framerate.Denominator
