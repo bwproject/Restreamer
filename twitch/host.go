@@ -39,6 +39,12 @@ func NewHostRequest(streamKey string, width, height, fpsNumerator, fpsDenominato
 			SupportedCodecs: []string{"h264"},
 		},
 		Capabilities: Capabilities{
+			Client: ClientCapabilities{
+				CanvasWidth: width, CanvasHeight: height,
+				Width: width, Height: height,
+				FPSNumerator: fpsNumerator, FPSDenominator: fpsDenominator,
+				Name: "restreamer", Version: "1.0.0", VODTrackAudio: false,
+			},
 			CPU: CPU{PhysicalCores: int32(physical), LogicalCores: int32(logical), Name: &cpuName},
 			Memory: Memory{Total: total, Free: free},
 			System: System{
