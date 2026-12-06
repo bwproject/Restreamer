@@ -43,6 +43,7 @@ func TestBuildFFmpegOutputCreatesOneMultitrackOutput(t *testing.T) {
 		"-c:v:1 libx264",
 		"-map 0:1",
 		"-c:a aac",
+		"-rtmp_enhanced_codecs avc1,hvc1,av01,vp09",
 		"-f flv",
 	} {
 		if !strings.Contains(joined, expected) {
