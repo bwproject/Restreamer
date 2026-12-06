@@ -6,34 +6,27 @@ import { Trans } from '@lingui/macro';
 import Grid from '@mui/material/Grid';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Switch from '@mui/material/Switch';
 
 import FormInlineButton from '../../../misc/FormInlineButton';
 import Select from '../../../misc/Select';
 
 const id = 'twitch';
 const name = 'Twitch';
-const version = '1.1';
+const version = '1.2';
 const stream_key_link = 'https://dashboard/settings/stream';
 const description = <Trans>Live-Streaming to Twitch Live RTMP Service.</Trans>;
 const image_copyright = <Trans>More about licenses here</Trans>;
 const author = {
-	creator: {
-		name: 'datarhei',
-		link: 'https://github.com/datarhei',
-	},
-	maintainer: {
-		name: 'datarhei',
-		link: 'https://github.com/datarhei',
-	},
+	creator: { name: 'datarhei', link: 'https://github.com/datarhei' },
+	maintainer: { name: 'datarhei', link: 'https://github.com/datarhei' },
 };
 const category = 'platform';
 const requires = {
 	protocols: ['rtmp'],
 	formats: ['flv'],
-	codecs: {
-		audio: ['aac', 'mp3'],
-		video: ['h264'],
-	},
+	codecs: { audio: ['aac', 'mp3'], video: ['h264'] },
 };
 
 function ServiceIcon(props) {
@@ -41,40 +34,62 @@ function ServiceIcon(props) {
 }
 
 function init(settings) {
-	const initSettings = {
+	return {
 		region: 'live',
 		key: '',
+		enhanced: false,
+		maximumVideoTracks: 5,
+		maximumAggregateBitrate: 0,
 		...settings,
 	};
-
-	return initSettings;
 }
 
 function Service(props) {
 	const settings = init(props.settings);
 
-	const handleChange = (what) => (event) => {
-		const value = event.target.value;
-
-		settings[what] = value;
-
-		const output = createOutput(settings);
-
-		props.onChange([output], settings);
-	};
-
-	const createOutput = (settings) => {
+	const createOutput = (value) => {
 		let region_postfix = '.twitch.tv';
-		if (settings.region.includes('live-video.net')) {
+		if (value.region.includes('live-video.net')) {
 			region_postfix = '';
 		}
 
 		const output = {
-			address: 'rtmp://' + settings.region + region_postfix + '/app/' + settings.key,
+			address: 'rtmp://' + value.region + region_postfix + '/app/' + value.key,
 			options: ['-f', 'flv'],
 		};
 
+		if (value.enhanced && value.key.trim() !== '') {
+			const video = (props.streams || []).find((stream) => stream.type === 'video');
+			const width = video && video.width > 0 ? video.width : 1920;
+			const height = video && video.height > 0 ? video.height : 1080;
+			output.twitch_enhanced = {
+				enabled: true,
+				maximum_video_tracks: Number(value.maximumVideoTracks) || 5,
+				maximum_aggregate_bitrate: Number(value.maximumAggregateBitrate) > 0 ? Number(value.maximumAggregateBitrate) * 1000000 : 0,
+				canvas_width: width,
+				canvas_height: height,
+				framerate_numerator: 60,
+				framerate_denominator: 1,
+			};
+		}
+
 		return output;
+	};
+
+	const update = (next) => {
+		const output = createOutput(next);
+		props.onChange([output], next);
+	};
+
+	const handleChange = (what) => (event) => {
+		const value = event.target.value;
+		const next = { ...settings, [what]: value };
+		update(next);
+	};
+
+	const handleEnhancedChange = (event) => {
+		const next = { ...settings, enhanced: event.target.checked };
+		update(next);
 	};
 
 	return (
@@ -155,6 +170,40 @@ function Service(props) {
 					<Trans>GET</Trans>
 				</FormInlineButton>
 			</Grid>
+			<Grid item xs={12}>
+				<FormControlLabel
+					control={<Switch color="primary" checked={Boolean(settings.enhanced)} onChange={handleEnhancedChange} />}
+					label={<Trans>Enable Twitch Enhanced Broadcasting (multiple quality tracks)</Trans>}
+				/>
+			</Grid>
+			{settings.enhanced && (
+				<React.Fragment>
+					<Grid item xs={12} sm={6}>
+						<TextField
+							variant="outlined"
+							fullWidth
+							type="number"
+							label={<Trans>Maximum video tracks</Trans>}
+							value={settings.maximumVideoTracks}
+							onChange={handleChange('maximumVideoTracks')}
+							inputProps={{ min: 2, max: 5, step: 1 }}
+							helperText={<Trans>Upper limit. Twitch chooses the actual resolutions.</Trans>}
+						/>
+					</Grid>
+					<Grid item xs={12} sm={6}>
+						<TextField
+							variant="outlined"
+							fullWidth
+							type="number"
+							label={<Trans>Maximum aggregate bitrate (Mbps, optional)</Trans>}
+							value={settings.maximumAggregateBitrate}
+							onChange={handleChange('maximumAggregateBitrate')}
+							inputProps={{ min: 0, max: 50, step: 0.5 }}
+							helperText={<Trans>0 means automatic selection by Twitch.</Trans>}
+						/>
+					</Grid>
+				</React.Fragment>
+			)}
 		</Grid>
 	);
 }
