@@ -61,7 +61,7 @@ void service_defaults(obs_data_t *settings)
 {
     obs_data_set_default_string(settings, "server", "rtmp://127.0.0.1:1935/live");
     obs_data_set_default_string(settings, "key", "");
-    obs_data_set_default_string(settings, "multitrack_video_configuration_url", DEFAULT_CONFIG_URL);
+    obs_data_set_string(settings, "multitrack_video_configuration_url", DEFAULT_CONFIG_URL);
     obs_data_set_default_string(settings, "multitrack_video_name", "Restreamer Enhanced Broadcasting");
 }
 
@@ -146,13 +146,13 @@ bool obs_module_load(void)
 
     obs_register_service(&info);
 
-    obs_log(LOG_INFO, "ProjectBW Restreamer Enhanced RTMP service registered (version %s). "
-                      "The Restreamer configuration API must be available to start multitrack output.",
+    blog(LOG_INFO, "ProjectBW Restreamer Enhanced RTMP service registered (version %s). "
+                   "The Restreamer configuration API must be available to start multitrack output.",
             PLUGIN_VERSION);
     return true;
 }
 
 void obs_module_unload(void)
 {
-    obs_log(LOG_INFO, "ProjectBW Restreamer Enhanced RTMP service unloaded");
+    blog(LOG_INFO, "ProjectBW Restreamer Enhanced RTMP service unloaded");
 }
