@@ -150,3 +150,23 @@ func TestBuildFFmpegOutputRejectsUnsupportedEncoder(t *testing.T) {
 		t.Fatal("expected unsupported encoder to be rejected")
 	}
 }
+
+
+func TestNewHostRequestSetsSafeH264CapabilitiesAndLimits(t *testing.T) {
+	request := NewHostRequest("live_test_key", 1920, 1080, 60, 1, 4, 8000000)
+	if request.Client.Name != "restreamer" || len(request.Client.SupportedCodecs) != 1 || request.Client.SupportedCodecs[0] != "h264" {
+		t.Fatalf("unexpected client capabilities: %+v", request.Client)
+	}
+	if request.Preferences.MaximumVideoTracks == nil || *request.Preferences.MaximumVideoTracks != 4 {
+		t.Fatalf("unexpected maximum video tracks: %+v", request.Preferences)
+	}
+	if request.Preferences.MaximumAggregateBitrate == nil || *request.Preferences.MaximumAggregateBitrate != 8000000 {
+		t.Fatalf("unexpected aggregate bitrate: %+v", request.Preferences)
+	}
+	if len(request.Preferences.Canvases) != 1 || request.Preferences.Canvases[0].Width != 1920 || request.Preferences.Canvases[0].Height != 1080 {
+		t.Fatalf("unexpected canvas: %+v", request.Preferences.Canvases)
+	}
+	if request.Capabilities.CPU.LogicalCores < 1 || request.Capabilities.Memory.Total == 0 {
+		t.Fatalf("host capabilities must be populated: %+v", request.Capabilities)
+	}
+}
