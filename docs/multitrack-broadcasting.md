@@ -15,6 +15,14 @@ The fork's commit history records interoperability testing with FFmpeg 9.0.1, an
 
 Core previously pinned joy4 to `v0.0.0-20240603190808-b1407345907e`. The main branch now replaces that dependency with the ProjectBW fork at commit `208fe672abedd606bb050b658e18db89a936fb7f`. This is a protocol-library integration step, not yet proof that the full Core pipeline or Twitch destination is production-ready.
 
+## Twitch configuration negotiation package
+
+The `twitch` package now contains the request/response model for Twitch's Go Live API, a bounded HTTPS client for `GetClientConfiguration`, response validation, and RTMPS-first ingest endpoint selection. The request model includes client codecs, host CPU/memory/system capabilities, source canvases, and optional aggregate-bitrate/video-track limits. The stream key is sent only in the HTTPS request and is not included in package errors.
+
+Unit tests cover the request payload, successful configuration parsing, RTMPS selection, invalid track limits, and incomplete responses.
+
+This is the first integration layer only. It does not yet create the multi-encoder FFmpeg output, expose runtime negotiation status through the Core API, or connect the Restreamer UI. Do not enable the feature in production until those layers and a real Twitch interoperability test are complete.
+
 ## Existing Core behavior and remaining gap
 
 The current `rtmp/rtmp.go` server uses `conn.Streams()`, a packet queue per publishing channel, and `avutil.CopyPackets`. With the updated joy4 dependency, the parser can expose multiple tracks as separate streams and the RTMP server can negotiate multitrack per peer. Core's channel currently records only `hasAudio` / `hasVideo`; it does not yet expose a first-class rendition/track model or destination capability state.
