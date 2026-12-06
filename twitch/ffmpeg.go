@@ -138,7 +138,7 @@ func (c *Configuration) BuildFFmpegOutput(endpoint IngestEndpoint, streamKey, in
 		"-ar", "48000",
 		"-b:a", strconv.Itoa(audioConfig.Bitrate)+"k",
 		"-ac", strconv.Itoa(int(channels)),
-		"-rtmp_enhanced_codecs", "hvc1,av01,vp09",
+		"-rtmp_enhanced_codecs", "avc1,hvc1,av01,vp09",
 		"-f", "flv",
 	)
 	if address == "" { return out, errors.New("twitch: generated ingest URL is empty") }
