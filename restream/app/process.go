@@ -11,17 +11,33 @@ type ConfigIOCleanup struct {
 	PurgeOnDelete bool   `json:"purge_on_delete"`
 }
 
+type TwitchEnhancedOptions struct {
+	Enabled                 bool   `json:"enabled"`
+	MaximumVideoTracks      uint32 `json:"maximum_video_tracks,omitempty"`
+	MaximumAggregateBitrate uint64 `json:"maximum_aggregate_bitrate,omitempty"`
+	CanvasWidth             uint32 `json:"canvas_width"`
+	CanvasHeight            uint32 `json:"canvas_height"`
+	FramerateNumerator      uint32 `json:"framerate_numerator,omitempty"`
+	FramerateDenominator    uint32 `json:"framerate_denominator,omitempty"`
+}
+
 type ConfigIO struct {
-	ID      string            `json:"id"`
-	Address string            `json:"address"`
-	Options []string          `json:"options"`
-	Cleanup []ConfigIOCleanup `json:"cleanup"`
+	ID             string                `json:"id"`
+	Address        string                `json:"address"`
+	Options        []string              `json:"options"`
+	Cleanup        []ConfigIOCleanup     `json:"cleanup"`
+	TwitchEnhanced *TwitchEnhancedOptions `json:"twitch_enhanced,omitempty"`
 }
 
 func (io ConfigIO) Clone() ConfigIO {
 	clone := ConfigIO{
 		ID:      io.ID,
 		Address: io.Address,
+		TwitchEnhanced: nil,
+	}
+	if io.TwitchEnhanced != nil {
+		settings := *io.TwitchEnhanced
+		clone.TwitchEnhanced = &settings
 	}
 
 	clone.Options = make([]string, len(io.Options))
