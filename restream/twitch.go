@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/datarhei/core/v16/ffmpeg"
 	"github.com/datarhei/core/v16/log"
-	"github.com/datarhei/core/v16/restream/app"
 	"github.com/datarhei/core/v16/twitch"
 	"github.com/Masterminds/semver/v3"
 )
@@ -178,6 +178,3 @@ func redactTwitchIngestURL(command []string, ingestURL string) []string {
 	return redacted
 }
 
-// Keep app imported in this file's API contract explicit for future egress
-// settings validation and avoid accidentally accepting an unrelated config.
-var _ = (*app.TwitchEnhancedOptions)(nil)
