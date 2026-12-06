@@ -27,6 +27,29 @@ type audioSettings struct {
 	Bitrate int `json:"bitrate"`
 }
 
+func normalizeX264Preset(preset string) string {
+	switch strings.ToLower(strings.TrimSpace(preset)) {
+	case "ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow", "placebo":
+		return strings.ToLower(strings.TrimSpace(preset))
+	case "p1":
+		return "ultrafast"
+	case "p2":
+		return "superfast"
+	case "p3":
+		return "veryfast"
+	case "p4":
+		return "faster"
+	case "p5":
+		return "fast"
+	case "p6":
+		return "medium"
+	case "p7":
+		return "slow"
+	default:
+		return "veryfast"
+	}
+}
+
 var ffmpegStreamMap = regexp.MustCompile(`^([0-9]+):([0-9]+)$`)
 
 // BuildFFmpegOutput creates FFmpeg arguments for Twitch's negotiated H.264
