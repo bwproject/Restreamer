@@ -16,7 +16,7 @@ func NewHostRequest(streamKey string, width, height, fpsNumerator, fpsDenominato
 	if fpsDenominator == 0 { fpsDenominator = 1 }
 	if maximumTracks == 0 { maximumTracks = 5 }
 
-	logical := runtime.NumCPU()
+	logical := runtime.GOMAXPROCS(0)
 	if logical < 1 { logical = 1 }
 	physical := logical
 
@@ -83,6 +83,25 @@ func hostMemory() (uint64, uint64) {
 	if total == 0 { total = 8 << 30 }
 	if available == 0 { available = total / 2 }
 	if available > total { available = total }
+
+	// Prefer the container's cgroup memory budget over host-wide RAM so Twitch
+	// doesn't allocate an encoder ladder the container cannot sustain.
+	for _, pair := range [][2]string{
+		{"/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory.current"},
+		{"/sys/fs/cgroup/memory/memory.limit_in_bytes", "/sys/fs/cgroup/memory/memory.usage_in_bytes"},
+	} {
+		limitData, limitErr := os.ReadFile(pair[0])
+		usageData, usageErr := os.ReadFile(pair[1])
+		if limitErr != nil || usageErr != nil { continue }
+		limitText := strings.TrimSpace(string(limitData))
+		if limitText == "" || limitText == "max" { continue }
+		limit, limitErr := strconv.ParseUint(limitText, 10, 64)
+		usage, usageErr := strconv.ParseUint(strings.TrimSpace(string(usageData)), 10, 64)
+		if limitErr != nil || usageErr != nil || limit == 0 || limit > (1<<60) { continue }
+		total = limit
+		if usage >= limit { available = 0 } else { available = limit - usage }
+		break
+	}
 	return total, available
 }
 
