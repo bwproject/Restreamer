@@ -148,6 +148,26 @@ docker run -d --restart=always --name restreamer \
 - [Руководство](https://docs.datarhei.com/restreamer/knowledge-base/manual)
 - [Инструкции](https://docs.datarhei.com/restreamer/knowledge-base/user-guides)
 
+## ProjectBW Enhanced Broadcasting для OBS → Restreamer
+
+Для отправки **Enhanced RTMP / Multitrack Video из OBS непосредственно в Restreamer** предусмотрен отдельный плагин:
+
+**[ProjectBW Enhanced RTMP for OBS](https://github.com/bwproject/obs-enhanced-rtmp)**
+
+Плагин специально разработан для ProjectBW Restreamer. Он добавляет в OBS отдельный сервис **ProjectBW Restreamer (Enhanced RTMP)**, чтобы использовать штатный механизм OBS Enhanced Broadcasting без авторизации в Twitch.
+
+### Что потребуется
+
+- OBS Studio с поддержкой Enhanced Broadcasting / Multitrack Video.
+- Плагин [ProjectBW Enhanced RTMP](https://github.com/bwproject/obs-enhanced-rtmp).
+- Версия ProjectBW Restreamer с совместимым API конфигурации и поддержкой приёма всех Enhanced RTMP дорожек.
+
+В настройках OBS выбирается сервис **ProjectBW Restreamer (Enhanced RTMP)**, после чего указываются RTMP/RTMPS URL Restreamer и ключ потока. Параметры нескольких видеодорожек OBS получает через API конфигурации Restreamer.
+
+**Важно о текущем статусе:** плагин и интеграция находятся в разработке. Сам факт установки плагина или включения Enhanced Broadcasting ещё не означает, что текущая версия Restreamer уже принимает и сохраняет все дорожки. До выхода совместимого релиза используйте обычный RTMP-вход. Адрес остаётся вида `rtmp://` или `rtmps://`; отдельная схема `ertmp://` не требуется.
+
+---
+
 ## Twitch Enhanced Broadcasting (OBS / XSplit)
 
 Если компьютер и интернет-канал позволяют кодировать и одновременно отправлять несколько вариантов видеопотока, можно включить **Enhanced Broadcasting** (многодорожечное видео) для Twitch.
