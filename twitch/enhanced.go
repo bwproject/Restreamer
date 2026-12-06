@@ -18,7 +18,7 @@ const (
 	ConfigurationURL = "https://ingest.twitch.tv/api/v3/GetClientConfiguration"
 	SchemaVersion = "2025-01-25"
 	maxResponseBytes = 4 << 20
-	maxVideoTracks = 32
+	maxVideoTracks = 5
 )
 
 type Client struct { HTTPClient *http.Client; Endpoint string }
@@ -155,8 +155,8 @@ func (c *Client) GetClientConfiguration(ctx context.Context, request Request) (*
 	if request.Client.Name == "" || request.Client.Version == "" {
 		return nil, errors.New("twitch: client name and version are required")
 	}
-	if request.Preferences.MaximumVideoTracks != nil && (*request.Preferences.MaximumVideoTracks == 0 || *request.Preferences.MaximumVideoTracks > maxVideoTracks) {
-		return nil, fmt.Errorf("twitch: maximum video tracks must be between 1 and %d", maxVideoTracks)
+	if request.Preferences.MaximumVideoTracks != nil && (*request.Preferences.MaximumVideoTracks < 2 || *request.Preferences.MaximumVideoTracks > maxVideoTracks) {
+		return nil, fmt.Errorf("twitch: maximum video tracks must be between 2 and %d", maxVideoTracks)
 	}
 	body, err := json.Marshal(request)
 	if err != nil { return nil, fmt.Errorf("twitch: encode request: %w", err) }
