@@ -95,7 +95,7 @@ function Service(props) {
 	return (
 		<Grid container spacing={2}>
 			<Grid item xs={12}>
-				<Select label={<Trans>Region</Trans>} value={settings.region} onChange={handleChange('region')}>
+				<Select label={<Trans>Region</Trans>} value={settings.region} onChange={handleChange('region')} disabled={Boolean(settings.enhanced)}>
 					<MenuItem value="live">Autodetect</MenuItem>
 					<MenuItem value="live-hkg">Asia - Hong Kong</MenuItem>
 					<MenuItem value="blr01.contribute.live-video.net">Asia - India, Bangalore</MenuItem>
@@ -162,6 +162,11 @@ function Service(props) {
 					<MenuItem value="live-sea">US West - Seattle, WA</MenuItem>
 				</Select>
 			</Grid>
+			{settings.enhanced && (
+				<Grid item xs={12}>
+					<Trans>Twitch will automatically select the ingest server when Enhanced Broadcasting is enabled.</Trans>
+				</Grid>
+			)}
 			<Grid item xs={12} md={9}>
 				<TextField variant="outlined" fullWidth label={<Trans>Stream key</Trans>} value={settings.key} onChange={handleChange('key')} />
 			</Grid>
