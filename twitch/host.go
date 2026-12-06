@@ -26,6 +26,7 @@ func NewHostRequest(streamKey string, width, height, fpsNumerator, fpsDenominato
 	kernelRelease := hostKernelRelease()
 	kernelVersion := hostKernelVersion()
 	systemVersion := "Linux " + kernelRelease + " " + kernelVersion
+	if len(systemVersion) > 128 { systemVersion = systemVersion[:128] }
 	bits := strconv.IntSize
 
 	request := Request{
