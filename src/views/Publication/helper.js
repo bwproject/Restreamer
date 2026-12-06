@@ -55,6 +55,7 @@ export function createInputsOutputs(sources, profiles, outputs, requireVideo = t
 		let o = {
 			address: outputs[i].address,
 			options: [...outputs[i].options],
+			twitch_enhanced: outputs[i].twitch_enhanced || undefined,
 		};
 
 		o.options = [...outpts[0].options, ...o.options];
