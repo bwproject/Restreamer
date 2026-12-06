@@ -2698,6 +2698,7 @@ class Restreamer {
 				id: 'output_' + i,
 				address: output.address,
 				options: options,
+				twitch_enhanced: output.twitch_enhanced || undefined,
 			});
 		}
 
