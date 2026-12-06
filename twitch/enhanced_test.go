@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -75,4 +76,46 @@ func TestValidateRejectsIncompleteConfiguration(t *testing.T) {
 	if err := json.Unmarshal([]byte(validResponse()), &config); err != nil { t.Fatal(err) }
 	config.EncoderConfigurations = nil
 	if err := config.Validate(); err == nil { t.Fatal("expected missing video encoders to be rejected") }
+}
+
+
+func TestBuildIngestURLUsesSessionAuthenticationAndPreservesQuery(t *testing.T) {
+	var config Configuration
+	if err := json.Unmarshal([]byte(validResponse()), &config); err != nil {
+		t.Fatal(err)
+	}
+	auth := "session-auth-token"
+	endpoint := IngestEndpoint{
+		Protocol: "RTMPS",
+		URLTemplate: "rtmps://ingest.example/app/{stream_key}",
+		Authentication: &auth,
+	}
+	got, err := config.BuildIngestURL(endpoint, "user-stream-key?bandwidthtest=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(got, "rtmps://ingest.example/app/session-auth-token?") {
+		t.Fatalf("unexpected ingest URL: %s", got)
+	}
+	parsed, err := url.Parse(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.Query().Get("clientConfigId") != "cfg-test" || parsed.Query().Get("bandwidthtest") != "1" {
+		t.Fatalf("missing Twitch query parameters: %s", parsed.RawQuery)
+	}
+	if strings.Contains(got, "user-stream-key") {
+		t.Fatalf("user stream key must be replaced by Twitch session authentication: %s", got)
+	}
+}
+
+func TestValidateAllowsNonFatalWarning(t *testing.T) {
+	response := strings.Replace(validResponse(), "\"result\":\"success\"", "\"result\":\"warning\"", 1)
+	var config Configuration
+	if err := json.Unmarshal([]byte(response), &config); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.Validate(); err != nil {
+		t.Fatalf("warning status must remain non-fatal: %v", err)
+	}
 }
