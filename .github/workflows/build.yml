@@ -1,4 +1,4 @@
-name: Build plugin scaffold
+name: Build OBS service plugin
 
 on:
   push:
