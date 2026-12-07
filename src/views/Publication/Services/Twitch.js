@@ -141,7 +141,8 @@ function Service(props) {
 					<MenuItem value="live-sjc">US West - San Jose, CA</MenuItem>
 					<MenuItem value="live-sea">US West - Seattle, WA</MenuItem>
 				</Select>
-			</Grid>			<Grid item xs={12} md={9}>
+			</Grid>
+			<Grid item xs={12} md={9}>
 				<TextField variant="outlined" fullWidth label={<Trans>Stream key</Trans>} value={settings.key} onChange={handleChange('key')} />
 			</Grid>
 			<Grid item xs={12} md={3}>
