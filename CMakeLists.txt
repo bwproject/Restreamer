@@ -15,7 +15,9 @@ add_library(${CMAKE_PROJECT_NAME} MODULE
     src/plugin-main.cpp
 )
 
-find_package(libobs REQUIRED)
+if(NOT TARGET OBS::libobs)
+    find_package(libobs REQUIRED)
+endif()
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE OBS::libobs)
 target_compile_features(${CMAKE_PROJECT_NAME} PRIVATE cxx_std_17)
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
