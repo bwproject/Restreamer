@@ -18,7 +18,7 @@ func enhancedRTMPTestRequest() []byte {
 		"authentication":"obs-test-stream-key",
 		"client":{"name":"obs-studio","version":"32.0.0","supported_codecs":["h264"]},
 		"capabilities":{"cpu":{"physical_cores":8,"logical_cores":16},"memory":{"total":17179869184,"free":8589934592},"system":{"version":"Windows 11","name":"Windows","build":26100,"release":"11","revision":"","bits":64,"arm":false,"armEmulation":false}},
-		"preferences":{"maximum_video_tracks":3,"maximum_aggregate_bitrate":12000000,"audio_samples_per_sec":48000,"audio_channels":2,"audio_max_buffering_ms":960,"audio_fixed_buffering":false,"canvases":[{"width":1920,"height":1080,"canvas_width":1920,"canvas_height":1080,"framerate":{"numerator":60,"denominator":1}}]}
+		"preferences":{"maximum_video_tracks":3,"maximum_aggregate_bitrate":12000000,"audio_samples_per_sec":48000,"audio_channels":2,"audio_max_buffering_ms":960,"audio_fixed_buffering":false,"canvases":[{"width":1280,"height":720,"canvas_width":1920,"canvas_height":1080,"framerate":{"numerator":60,"denominator":1}}]}
 	}`)
 }
 
