@@ -409,8 +409,12 @@ func (s *server) handlePlay(conn *rtmp.Conn) {
 	s.lock.RUnlock()
 
 	if ch != nil {
-		// Set the metadata for the client
+		// Set the metadata for the client. Multitrack is opt-in for readers because
+		// older RTMP consumers may only understand a single video/audio program.
 		conn.SetMetaData(ch.metadata)
+		if wantsMultitrack(conn.URL) {
+			conn.SetMultitrack(true)
+		}
 
 		s.log(log.Linfo, "PLAY", "START", playPath, "", client)
 
@@ -447,6 +451,20 @@ func (s *server) handlePlay(conn *rtmp.Conn) {
 		s.log(log.Linfo, "PLAY", "STOP", playPath, "", client)
 	} else {
 		s.log(log.Lwarn, "PLAY", "NOTFOUND", playPath, "", client)
+	}
+}
+
+// wantsMultitrack reports whether a reader explicitly requested all E-RTMP v2 tracks.
+// The default remains the legacy first-video/first-audio behavior for compatibility.
+func wantsMultitrack(u *url.URL) bool {
+	if u == nil {
+		return false
+	}
+	switch strings.ToLower(u.Query().Get("multitrack")) {
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return false
 	}
 }
 
