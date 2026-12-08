@@ -1012,8 +1012,16 @@ func (a *api) start() error {
 		Cors: http.CorsConfig{
 			Origins: cfg.Storage.CORS.Origins,
 		},
-		RTMP:     a.rtmpserver,
-		SRT:      a.srtserver,
+		RTMP: a.rtmpserver,
+		EnhancedRTMP: http.EnhancedRTMPConfig{
+			Enabled:    cfg.RTMP.Enable,
+			Address:    cfg.RTMP.Address,
+			TLSAddress: cfg.RTMP.AddressTLS,
+			App:        cfg.RTMP.App,
+			Token:      cfg.RTMP.Token,
+			TLSEnabled: cfg.TLS.Enable && cfg.RTMP.EnableTLS,
+		},
+		SRT: a.srtserver,
 		JWT:      a.httpjwt,
 		Config:   a.config.store,
 		Sessions: a.sessions,
