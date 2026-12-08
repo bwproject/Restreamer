@@ -48,6 +48,7 @@ type enhancedRTMPRequest struct {
 		MaximumAggregateBitrate *uint64 `json:"maximum_aggregate_bitrate"`
 		MaximumVideoTracks      *uint32 `json:"maximum_video_tracks"`
 		AudioChannels           uint32  `json:"audio_channels"`
+		VODTrackAudio           bool    `json:"vod_track_audio"`
 		Canvases []struct {
 			Width       uint32 `json:"width"`
 			Height      uint32 `json:"height"`
@@ -93,6 +94,12 @@ type enhancedRTMPResponse struct {
 			Channels uint32 `json:"channels"`
 			Settings map[string]interface{} `json:"settings"`
 		} `json:"live"`
+		VOD []struct {
+			Codec    string `json:"codec"`
+			TrackID  uint32 `json:"track_id"`
+			Channels uint32 `json:"channels"`
+			Settings map[string]interface{} `json:"settings"`
+		} `json:"vod,omitempty"`
 	} `json:"audio_configurations"`
 }
 
@@ -330,12 +337,16 @@ func (h *EnhancedRTMPHandler) buildResponse(c echo.Context, input enhancedRTMPRe
 		}
 	}
 
-	response.AudioConfigurations.Live = append(response.AudioConfigurations.Live, struct {
+	audioConfig := struct {
 		Codec string `json:"codec"`
 		TrackID uint32 `json:"track_id"`
 		Channels uint32 `json:"channels"`
 		Settings map[string]interface{} `json:"settings"`
-	}{Codec: "aac", TrackID: 0, Channels: channels, Settings: map[string]interface{}{"bitrate": 160}})
+	}{Codec: "aac", TrackID: 0, Channels: channels, Settings: map[string]interface{}{"bitrate": 160}}
+	response.AudioConfigurations.Live = append(response.AudioConfigurations.Live, audioConfig)
+	if input.Preferences.VODTrackAudio {
+		response.AudioConfigurations.VOD = append(response.AudioConfigurations.VOD, audioConfig)
+	}
 	response.Status = &struct {
 		Result string `json:"result"`
 		HTMLEnUS string `json:"html_en_us,omitempty"`
