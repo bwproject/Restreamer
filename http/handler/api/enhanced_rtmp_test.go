@@ -42,6 +42,9 @@ func TestEnhancedRTMPConfigurationReturnsOBSCompatibleLadder(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("unexpected status: %d body=%s", response.Code, response.Body.String())
 	}
+	if response.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("expected no-store cache policy, got %q", response.Header().Get("Cache-Control"))
+	}
 
 	var result struct {
 		Meta struct {
