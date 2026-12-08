@@ -127,6 +127,35 @@ func TestEnhancedRTMPConfigurationIncludesRTMPSWhenEnabled(t *testing.T) {
 	}
 }
 
+func TestEnhancedRTMPConfigurationReturnsVODAudioWhenRequested(t *testing.T) {
+	body := bytes.Replace(enhancedRTMPTestRequest(), []byte(`"audio_channels":2`), []byte(`"audio_channels":2,"vod_track_audio":true`), 1)
+	handler := NewEnhancedRTMP(EnhancedRTMPConfig{Enabled: true, Address: ":1935", App: "/live"})
+	response := callEnhancedRTMPHandler(handler, body, "stream.example.test", "/api/v1/rtmp/enhanced/config")
+	if response.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", response.Code, response.Body.String())
+	}
+	var result struct {
+		AudioConfigurations struct {
+			Live []struct {
+				Codec string `json:"codec"`
+			} `json:"live"`
+			VOD []struct {
+				Codec string `json:"codec"`
+				Channels uint32 `json:"channels"`
+			} `json:"vod"`
+		} `json:"audio_configurations"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.AudioConfigurations.Live) != 1 || len(result.AudioConfigurations.VOD) != 1 {
+		t.Fatalf("expected live and VOD audio configs, got %+v", result.AudioConfigurations)
+	}
+	if result.AudioConfigurations.VOD[0].Codec != "aac" || result.AudioConfigurations.VOD[0].Channels != 2 {
+		t.Fatalf("unexpected VOD audio configuration: %+v", result.AudioConfigurations.VOD[0])
+	}
+}
+
 func TestEnhancedRTMPConfigurationRequiresAPIKeyWhenRTMPTokenIsSet(t *testing.T) {
 	handler := NewEnhancedRTMP(EnhancedRTMPConfig{
 		Enabled: true,
