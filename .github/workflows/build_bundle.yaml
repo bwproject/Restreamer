@@ -7,6 +7,7 @@ on:
     paths-ignore:
       - "docs/**"
       - "**/*.md"
+      - ".github/workflows/build_bundle.yaml"
   repository_dispatch:
     types: [projectbw-core-updated, projectbw-ui-updated]
   schedule:
