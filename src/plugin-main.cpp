@@ -59,9 +59,9 @@ void service_update(void *data, obs_data_t *settings)
 
 void service_defaults(obs_data_t *settings)
 {
-    obs_data_set_default_string(settings, "server", "rtmp://127.0.0.1:1935/live");
+    obs_data_set_default_string(settings, "server", "auto");
     obs_data_set_default_string(settings, "key", "");
-    obs_data_set_string(settings, "multitrack_video_configuration_url", DEFAULT_CONFIG_URL);
+    obs_data_set_default_string(settings, "multitrack_video_configuration_url", DEFAULT_CONFIG_URL);
     obs_data_set_default_string(settings, "multitrack_video_name", "Restreamer Enhanced Broadcasting");
 }
 
@@ -69,7 +69,7 @@ obs_properties_t *service_properties(void *)
 {
     obs_properties_t *properties = obs_properties_create();
 
-    obs_properties_add_text(properties, "server", "Restreamer RTMP ingest URL", OBS_TEXT_DEFAULT);
+    obs_properties_add_text(properties, "server", "RTMP ingest URL (auto or custom URL)", OBS_TEXT_DEFAULT);
     obs_properties_add_text(properties, "key", "Stream key", OBS_TEXT_PASSWORD);
     obs_properties_add_text(properties, "multitrack_video_configuration_url",
                             "Enhanced Broadcasting configuration API", OBS_TEXT_DEFAULT);
@@ -79,7 +79,14 @@ obs_properties_t *service_properties(void *)
 
 const char *service_url(void *data)
 {
-    return data ? static_cast<RestreamerService *>(data)->server.c_str() : "";
+    if (!data)
+        return "";
+
+    const auto *service = static_cast<RestreamerService *>(data);
+    if (service->server.rfind("auto", 0) == 0)
+        return "rtmp://127.0.0.1:1935/live";
+
+    return service->server.c_str();
 }
 
 const char *service_key(void *data)
@@ -105,6 +112,8 @@ const char *service_connect_info(void *data, uint32_t type)
     auto *service = static_cast<RestreamerService *>(data);
     switch (type) {
     case OBS_SERVICE_CONNECT_INFO_SERVER_URL:
+        if (service->server.rfind("auto", 0) == 0)
+            return "rtmp://127.0.0.1:1935/live";
         return service->server.c_str();
     case OBS_SERVICE_CONNECT_INFO_STREAM_KEY:
         return service->key.c_str();
