@@ -10,7 +10,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 
 	"github.com/labstack/echo/v4"
@@ -246,11 +245,21 @@ func (h *EnhancedRTMPHandler) buildResponse(c echo.Context, input enhancedRTMPRe
 
 	heights := []uint32{1440, 1080, 720, 480, 360}
 	maxTracks := uint32(3)
-	if input.Preferences.MaximumVideoTracks != nil && *input.Preferences.MaximumVideoTracks > 0 && *input.Preferences.MaximumVideoTracks < maxTracks {
+	if input.Preferences.MaximumVideoTracks != nil && *input.Preferences.MaximumVideoTracks > 0 {
 		maxTracks = *input.Preferences.MaximumVideoTracks
 	}
 	if maxTracks > 5 {
 		maxTracks = 5
+	}
+	budgetKbps := 0
+	if input.Preferences.MaximumAggregateBitrate != nil && *input.Preferences.MaximumAggregateBitrate > 0 {
+		budgetKbps = int(*input.Preferences.MaximumAggregateBitrate / 1000)
+		if budgetKbps < 500 {
+			return response, fmt.Errorf("maximum aggregate bitrate must be at least 500 kbps")
+		}
+		if allowedTracks := uint32(budgetKbps / 500); maxTracks > allowedTracks {
+			maxTracks = allowedTracks
+		}
 	}
 	aspect := float64(width) / float64(height)
 	channels := input.Preferences.AudioChannels
@@ -298,17 +307,22 @@ func (h *EnhancedRTMPHandler) buildResponse(c echo.Context, input enhancedRTMPRe
 	if len(response.EncoderConfigurations) == 0 {
 		return response, fmt.Errorf("no compatible video renditions could be generated")
 	}
-	if input.Preferences.MaximumAggregateBitrate != nil && *input.Preferences.MaximumAggregateBitrate > 0 {
-		budget := int(*input.Preferences.MaximumAggregateBitrate / 1000)
-		if budget > 0 && totalKbps > budget {
-			for i := range response.EncoderConfigurations {
-				bitrate := response.EncoderConfigurations[i].Settings["bitrate"].(int)
-				scaled := bitrate * budget / totalKbps
-				if scaled < 500 {
-					scaled = 500
-				}
-				response.EncoderConfigurations[i].Settings["bitrate"] = scaled
+	if budgetKbps > 0 && totalKbps > budgetKbps {
+		remaining := budgetKbps
+		trackCount := len(response.EncoderConfigurations)
+		for i := range response.EncoderConfigurations {
+			bitrate := response.EncoderConfigurations[i].Settings["bitrate"].(int)
+			scaled := bitrate * budgetKbps / totalKbps
+			minimumForRemainingTracks := (trackCount - i - 1) * 500
+			maximumForThisTrack := remaining - minimumForRemainingTracks
+			if scaled < 500 {
+				scaled = 500
 			}
+			if scaled > maximumForThisTrack {
+				scaled = maximumForThisTrack
+			}
+			response.EncoderConfigurations[i].Settings["bitrate"] = scaled
+			remaining -= scaled
 		}
 	}
 
@@ -374,5 +388,3 @@ func enhancedRTMPConfigID() (string, error) {
 	return encoded[:8] + "-" + encoded[8:12] + "-" + encoded[12:16] + "-" + encoded[16:20] + "-" + encoded[20:], nil
 }
 
-// Keep strconv linked here for tests that exercise decimal RTMP port parsing.
-var _ = strconv.Itoa
