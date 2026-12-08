@@ -145,13 +145,15 @@ func (h *EnhancedRTMPHandler) GetClientConfiguration(c echo.Context) error {
 	}
 
 	canvas := input.Preferences.Canvases[0]
-	width := canvas.Width
-	height := canvas.Height
-	if canvas.CanvasWidth > 0 && (width == 0 || canvas.CanvasWidth < width) {
-		width = canvas.CanvasWidth
+	// OBS reports both the output resolution and the base canvas. Renditions
+	// are scaled from the base canvas, so prefer it when it is available.
+	width := canvas.CanvasWidth
+	height := canvas.CanvasHeight
+	if width == 0 {
+		width = canvas.Width
 	}
-	if canvas.CanvasHeight > 0 && (height == 0 || canvas.CanvasHeight < height) {
-		height = canvas.CanvasHeight
+	if height == 0 {
+		height = canvas.Height
 	}
 	if width < 160 || height < 90 || width > 7680 || height > 4320 {
 		return c.JSON(http.StatusOK, h.errorResponse(input.SchemaVersion, "OBS supplied an unsupported canvas size"))
@@ -166,6 +168,11 @@ func (h *EnhancedRTMPHandler) GetClientConfiguration(c echo.Context) error {
 	}
 	if uint64(fpsNum) > uint64(fpsDen)*120 {
 		return c.JSON(http.StatusOK, h.errorResponse(input.SchemaVersion, "OBS supplied an unsupported frame rate"))
+	}
+	// Twitch-compatible renditions are capped at 60 fps. OBS will select the
+	// appropriate frame-rate divisor when the source canvas runs faster.
+	if uint64(fpsNum) > uint64(fpsDen)*60 {
+		fpsNum, fpsDen = 60, 1
 	}
 
 	response, err := h.buildResponse(c, input, width, height, fpsNum, fpsDen)
