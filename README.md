@@ -44,7 +44,8 @@
 - [x] RTMP ingest с E-RTMP v2 через ProjectBW Joy4: разбор multitrack FLV и сохранение потоков в очереди канала.
 - [ ] Сквозная проверка согласования и публикации OBS → Restreamer на реальном OBS-клиенте.
 - [ ] Проверка последующей обработки каждой входящей видеодорожки в отдельных выходных процессах.
-- [ ] Подготовка подписанного установщика для Windows и сборок для Linux/macOS.
+- [x] GitHub Actions: сборка Windows x64 и публикация ZIP в GitHub Releases по тегам `v*`.
+- [ ] Подписанный установщик Windows и release-пакеты для Linux/macOS.
 
 
 ## Настройка API Restreamer
@@ -73,7 +74,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build --parallel
 ```
 
-Для Windows выполните сборку в среде разработки или с помощью SDK OBS Studio, предоставляющего пакет CMake `libobs`.
+Для Windows используйте workflow `.github/workflows/release.yml`: он собирает x64-плагин и публикует ZIP в GitHub Releases при создании тега `v*`. После публикации распакуйте папку `bw-enhanced-rtmp` из ZIP в `%ProgramData%\\obs-studio\\plugins` и перезапустите OBS.
 
 ## Безопасность
 
