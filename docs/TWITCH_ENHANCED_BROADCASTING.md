@@ -1,9 +1,23 @@
 # Restreamer multitrack broadcasting — implementation plan
 
-Status: engineering specification; implementation is not yet present.
+Status: partially implemented in ProjectBW Core/UI as of 2026-12-08. The specification below remains the target architecture; see the implementation snapshot for what is actually available.
 
 Target repository: `bwproject/Restreamer`
 Feature branch: `feature/twitch-enhanced-broadcasting`
+
+## Implementation snapshot (2026-12-08)
+
+The following source-level work is now present:
+
+- **Twitch Enhanced Broadcasting egress:** Core has a Twitch configuration negotiation client and an opt-in FFmpeg multitrack output path. The current adapter is software H.264/AAC only, requires FFmpeg 8.0+, supports one input/audio track and one Twitch destination, and fails explicitly for unsupported negotiated codecs. It still needs a real Twitch account interoperability test.
+- **OBS Enhanced RTMP ingest:** Core exposes `POST /api/v1/rtmp/enhanced/config` for OBS's `2025-01-25` GetClientConfiguration schema. It returns a conservative H.264/AAC ladder and RTMP/RTMPS ingest URLs.
+- **E-RTMP v2 parsing:** Core uses the ProjectBW Joy4 fork, which parses multitrack FLV and track IDs. The RTMP channel queue retains separate stream indexes. RTMP playback remains single-program by default; readers can request all tracks with `?multitrack=1`.
+- **OBS plugin:** `bwproject/obs-enhanced-rtmp` registers a dedicated OBS service and points to the Core configuration endpoint. The API contract is implemented, but a full OBS-to-Restreamer end-to-end test is still outstanding.
+- **Twitch UI:** the Enhanced Broadcasting toggle is available again and explains the current software-encoding limitations.
+
+The OBS API uses the HTTP request hostname as the RTMP hostname and the RTMP ports/app path from Core configuration. If `rtmp.token` is configured, the same value must be supplied as `?token=...` on the configuration URL; use HTTPS. HTTP request logs redact token query parameters.
+
+Implementation details and limitations: [Core OBS Enhanced RTMP documentation](https://github.com/bwproject/core/blob/main/docs/obs-enhanced-rtmp.md) and [Core Twitch multitrack documentation](https://github.com/bwproject/core/blob/main/docs/multitrack-broadcasting.md).
 
 ## Product decision
 
