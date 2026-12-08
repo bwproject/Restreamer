@@ -95,6 +95,9 @@ type Config struct {
 	ReadOnly      bool
 }
 
+// EnhancedRTMPConfig configures the OBS Enhanced RTMP negotiation endpoint.
+type EnhancedRTMPConfig = api.EnhancedRTMPConfig
+
 type CorsConfig struct {
 	Origins []string
 }
