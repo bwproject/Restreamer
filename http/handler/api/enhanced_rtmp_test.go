@@ -92,6 +92,38 @@ func TestEnhancedRTMPConfigurationReturnsOBSCompatibleLadder(t *testing.T) {
 	}
 }
 
+func TestEnhancedRTMPConfigurationIncludesRTMPSWhenEnabled(t *testing.T) {
+	handler := NewEnhancedRTMP(EnhancedRTMPConfig{
+		Enabled:    true,
+		Address:    "0.0.0.0:1935",
+		TLSAddress: "0.0.0.0:1940",
+		App:        "/live",
+		TLSEnabled: true,
+	})
+	response := callEnhancedRTMPHandler(handler, enhancedRTMPTestRequest(), "stream.example.test:8443", "/api/v1/rtmp/enhanced/config")
+	if response.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", response.Code, response.Body.String())
+	}
+	var result struct {
+		IngestEndpoints []struct {
+			Protocol string `json:"protocol"`
+			URLTemplate string `json:"url_template"`
+		} `json:"ingest_endpoints"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.IngestEndpoints) != 2 {
+		t.Fatalf("expected RTMP and RTMPS endpoints, got %+v", result.IngestEndpoints)
+	}
+	if result.IngestEndpoints[0].URLTemplate != "rtmp://stream.example.test:1935/live/{stream_key}" {
+		t.Fatalf("unexpected RTMP endpoint: %+v", result.IngestEndpoints[0])
+	}
+	if result.IngestEndpoints[1].Protocol != "RTMPS" || result.IngestEndpoints[1].URLTemplate != "rtmps://stream.example.test:1940/live/{stream_key}" {
+		t.Fatalf("unexpected RTMPS endpoint: %+v", result.IngestEndpoints[1])
+	}
+}
+
 func TestEnhancedRTMPConfigurationRequiresAPIKeyWhenRTMPTokenIsSet(t *testing.T) {
 	handler := NewEnhancedRTMP(EnhancedRTMPConfig{
 		Enabled: true,
