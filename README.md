@@ -74,7 +74,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build --parallel
 ```
 
-Для Windows используйте workflow `.github/workflows/release.yml`: он собирает x64-плагин и публикует ZIP в GitHub Releases при создании тега `v*`. После публикации распакуйте папку `bw-enhanced-rtmp` из ZIP в `%ProgramData%\\obs-studio\\plugins` и перезапустите OBS.
+Для Windows используйте workflow `.github/workflows/release.yml`: он собирает x64-плагин и публикует ZIP в GitHub Releases при создании тега `v*`. После публикации распакуйте папку `bw-enhanced-rtmp` из ZIP в `%ProgramData%\obs-studio\plugins` и перезапустите OBS.
 
 ## Безопасность
 
