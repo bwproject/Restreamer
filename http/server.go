@@ -85,6 +85,7 @@ type Config struct {
 	Profiling     bool
 	Cors          CorsConfig
 	RTMP          rtmp.Server
+	EnhancedRTMP  api.EnhancedRTMPConfig
 	SRT           srt.Server
 	JWT           jwt.JWT
 	Config        cfgstore.Store
@@ -112,6 +113,7 @@ type server struct {
 		ping       *handler.PingHandler
 		graph      *api.GraphHandler
 		jwt        jwt.JWT
+		enhancedRTMP *api.EnhancedRTMPHandler
 	}
 
 	v3handler struct {
@@ -262,6 +264,10 @@ func NewServer(config Config) (Server, error) {
 		)
 	}
 
+	if config.EnhancedRTMP.Enabled {
+		s.handler.enhancedRTMP = api.NewEnhancedRTMP(config.EnhancedRTMP)
+	}
+
 	if config.SRT != nil {
 		s.v3handler.srt = api.NewSRT(
 			config.SRT,
@@ -408,6 +414,16 @@ func (s *server) setRoutes() {
 		MinLength: 1000,
 		Skipper:   mwgzip.ContentTypeSkipper(nil),
 	})
+
+	// OBS Enhanced RTMP configuration endpoint. OBS does not send the Core JWT,
+	// so this endpoint uses the RTMP token as an optional query-string API key.
+	if s.handler.enhancedRTMP != nil {
+		route := s.router.Group("/api/v1/rtmp/enhanced")
+		if s.middleware.iplimit != nil {
+			route.Use(s.middleware.iplimit)
+		}
+		route.POST("/config", s.handler.enhancedRTMP.GetClientConfiguration)
+	}
 
 	// API router grouo
 	api := s.router.Group("/api")
