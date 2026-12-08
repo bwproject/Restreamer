@@ -61,7 +61,7 @@ void service_defaults(obs_data_t *settings)
 {
     obs_data_set_default_string(settings, "server", "auto");
     obs_data_set_default_string(settings, "key", "");
-    obs_data_set_default_string(settings, "multitrack_video_configuration_url", DEFAULT_CONFIG_URL);
+    obs_data_set_string(settings, "multitrack_video_configuration_url", DEFAULT_CONFIG_URL);
     obs_data_set_default_string(settings, "multitrack_video_name", "Restreamer Enhanced Broadcasting");
 }
 
