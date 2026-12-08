@@ -38,6 +38,13 @@
 *.out
 *.app
 
+## OBS plugin template build outputs
+.deps/
+release/
+build_*/
+rundir/
+cmake/.CMakeBuildNumber
+
 # Build directories
 [Bb]uild/
 [Bb]uild-*/
