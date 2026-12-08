@@ -97,6 +97,10 @@ type enhancedRTMPResponse struct {
 }
 
 func (h *EnhancedRTMPHandler) GetClientConfiguration(c echo.Context) error {
+	// The response may contain the configured RTMP ingest token and is host-specific.
+	c.Response().Header().Set(echo.HeaderCacheControl, "no-store")
+	c.Response().Header().Set("Pragma", "no-cache")
+
 	if h == nil || !h.config.Enabled {
 		return c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "Enhanced RTMP ingest is disabled"})
 	}
