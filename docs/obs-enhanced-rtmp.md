@@ -27,7 +27,7 @@ When \`rtmp.token\` is configured, the configuration endpoint requires the same 
 
 \`https://restreamer.example.com/api/v1/rtmp/enhanced/config?token=YOUR_RTMP_TOKEN\`
 
-The token is also included in the returned ingest URL so the RTMP server can validate the incoming publish. Use HTTPS for the configuration request and do not share OBS logs or service settings containing the token. Core HTTP request logging redacts token-like query parameters.
+The token is also included in the returned ingest URL so the RTMP server can validate the incoming publish. Use HTTPS for the configuration request and do not share OBS logs or service settings containing the token. Core HTTP request logging redacts token-like query parameters. Reverse-proxy access logs may still record the full request target; configure them to omit the query string for this endpoint.
 
 When \`rtmp.token\` is empty, the endpoint does not require an API token. In that case, restrict public access to the API and RTMP ports with the reverse proxy/firewall as appropriate.
 
