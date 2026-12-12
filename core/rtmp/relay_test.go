@@ -1,6 +1,8 @@
 package rtmp
 
 import (
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/datarhei/joy4/av"
@@ -87,5 +89,13 @@ func TestRelayPacketFanoutDetachesSlowSubscriber(t *testing.T) {
 	}
 	if _, ok := <-slow; ok {
 		t.Fatal("slow subscriber channel should be closed")
+	}
+}
+
+func TestSafeRelayErrorRedactsStreamKey(t *testing.T) {
+	err := errors.New("publish failed for /live/private-stream-key")
+	got := safeRelayError(err, "rtmps://ingest.example.test/live/private-stream-key")
+	if strings.Contains(got, "private-stream-key") {
+		t.Fatalf("relay error leaked stream key: %q", got)
 	}
 }
