@@ -129,9 +129,11 @@ public:
         connect(trackMode_, &QComboBox::currentTextChanged, this, [this](const QString &) {
             trackId_->setEnabled(trackMode_->currentData().toString() == "single");
         });
-        connect(clearKey_, &QCheckBox::toggled, streamKey_, [this](bool checked) {
-            streamKey_->setEnabled(!checked);
-        });
+        if (editing_) {
+            connect(clearKey_, &QCheckBox::toggled, streamKey_, [this](bool checked) {
+                streamKey_->setEnabled(!checked);
+            });
+        }
         trackId_->setEnabled(trackMode_->currentData().toString() == "single");
         updateMultiTrackAvailability();
     }
@@ -479,7 +481,7 @@ void RestreamerControlDock::editDestination()
     if (!item)
         return;
     const QString id = item->data(ID_ROLE).toString();
-    const QJsonObject existing = item->data(DESTINATION_ROLE).toJsonObject();
+    const QJsonObject existing = item->data(DESTINATION_ROLE).value<QJsonObject>();
     DestinationDialog dialog(true, existing, this);
     if (dialog.exec() != QDialog::Accepted)
         return;
