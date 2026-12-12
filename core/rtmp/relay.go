@@ -56,7 +56,6 @@ func (r *relayEntry) snapshot() RelayStatus {
 }
 
 type relayTrackDemuxer struct {
-	source      <-chan av.Packet
 	streams     []av.CodecData
 	selected    []av.CodecData
 	indexMap    map[int8]int8
@@ -263,12 +262,6 @@ func (s *server) relayOnce(ctx context.Context, entry *relayEntry, source *chann
 	if err != nil {
 		return err
 	}
-	packets, err := source.addRelaySubscriber(entry.snapshot().ID)
-	if err != nil {
-		return err
-	}
-	defer source.removeRelaySubscriber(entry.snapshot().ID)
-
 	conn, err := joyrtmp.Dial(targetURL, joyrtmp.DialOptions{SetupTimeout: 10 * time.Second})
 	if err != nil {
 		return err
@@ -282,6 +275,11 @@ func (s *server) relayOnce(ctx context.Context, entry *relayEntry, source *chann
 	if err := conn.WriteHeader(demuxer.selected); err != nil {
 		return err
 	}
+	packets, err := source.addRelaySubscriber(entry.snapshot().ID)
+	if err != nil {
+		return err
+	}
+	defer source.removeRelaySubscriber(entry.snapshot().ID)
 
 	startedVideo := make(map[int8]bool)
 	primaryStarted := false
@@ -289,6 +287,7 @@ func (s *server) relayOnce(ctx context.Context, entry *relayEntry, source *chann
 	baseSet := false
 	lastBytes := uint64(0)
 	lastSample := time.Now()
+	var colorInfoVersion uint64
 
 	for {
 		select {
