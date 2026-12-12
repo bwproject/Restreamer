@@ -18,8 +18,6 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
-#include <functional>
-
 namespace {
 constexpr int ID_ROLE = Qt::UserRole;
 constexpr int STATE_ROLE = Qt::UserRole + 1;
@@ -148,15 +146,15 @@ void RestreamerControlDock::sendRequest(const QString &method, const QString &pa
     QNetworkRequest request(QUrl(apiUrl(path)));
     request.setRawHeader("Authorization", QByteArray("Bearer ") + tokenEdit_->text().trimmed().toUtf8());
     request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-    request.setTransferTimeout(10000);
 
-    QNetworkReply *reply = nullptr;
-    if (method == "POST")
-        reply = network_->post(request, body);
-    else
-        reply = network_->get(request);
+    QNetworkReply *reply = method == "POST" ? network_->post(request, body) : network_->get(request);
+    auto *timeout = new QTimer(reply);
+    timeout->setSingleShot(true);
+    connect(timeout, &QTimer::timeout, reply, &QNetworkReply::abort);
+    timeout->start(10000);
 
-    connect(reply, &QNetworkReply::finished, this, [reply, done] {
+    connect(reply, &QNetworkReply::finished, this, [reply, timeout, done] {
+        timeout->stop();
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QByteArray payload = reply->readAll();
         const QString networkError = reply->errorString();

@@ -1,6 +1,10 @@
 #pragma once
 
+#include <QByteArray>
+#include <QString>
 #include <QWidget>
+
+#include <functional>
 
 class QComboBox;
 class QLineEdit;
@@ -8,8 +12,6 @@ class QListWidget;
 class QLabel;
 class QPushButton;
 class QNetworkAccessManager;
-class QNetworkReply;
-class QJsonArray;
 
 class RestreamerControlDock final : public QWidget {
 public:
