@@ -138,8 +138,12 @@ func (s *server) StartRelay(id, sourcePath, targetURL string, multitrack bool, v
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "rtmp" && parsed.Scheme != "rtmps") || parsed.User != nil {
 		return errors.New("target must be a valid RTMP or RTMPS URL without embedded credentials")
 	}
-	if s.getChannel(sourcePath) == nil {
+	source := s.getChannel(sourcePath)
+	if source == nil {
 		return fmt.Errorf("source stream %q is not currently publishing", sourcePath)
+	}
+	if _, err := selectRelayTracks(source.streams, multitrack, videoTrack); err != nil {
+		return err
 	}
 
 	s.relayMu.Lock()
@@ -226,6 +230,9 @@ func (s *server) runRelay(ctx context.Context, entry *relayEntry, targetURL stri
 			continue
 		}
 		err := s.relayOnce(ctx, entry, source, targetURL, multitrack, videoTrack)
+		if entry.snapshot().State == "live" {
+			backoff = time.Second
+		}
 		if ctx.Err() != nil {
 			entry.update(func(status *RelayStatus) { status.State = "stopped" })
 			return
