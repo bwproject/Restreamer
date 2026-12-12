@@ -251,12 +251,18 @@ RestreamerControlDock::RestreamerControlDock(QWidget *parent)
     connect(deleteButton_, &QPushButton::clicked, this, [this] { deleteDestination(); });
     connect(startButton_, &QPushButton::clicked, this, [this] { startSelected(); });
     connect(stopButton_, &QPushButton::clicked, this, [this] { stopSelected(); });
+    connect(sourceCombo_, &QComboBox::currentTextChanged, this, [this](const QString &) {
+        const auto *item = destinationList_->currentItem();
+        const QString state = item ? item->data(STATE_ROLE).toString() : QString();
+        const bool active = state == "connecting" || state == "live" || state == "reconnecting";
+        startButton_->setEnabled(item && !active && !sourceCombo_->currentData().toString().isEmpty());
+    });
     connect(destinationList_, &QListWidget::itemSelectionChanged, this, [this] {
         const auto *item = destinationList_->currentItem();
         const QString state = item ? item->data(STATE_ROLE).toString() : QString();
         const bool selected = item != nullptr;
         const bool active = state == "connecting" || state == "live" || state == "reconnecting";
-        startButton_->setEnabled(selected && !active);
+        startButton_->setEnabled(selected && !active && !sourceCombo_->currentData().toString().isEmpty());
         stopButton_->setEnabled(selected && active);
         editButton_->setEnabled(selected && !active);
         deleteButton_->setEnabled(selected);
@@ -270,8 +276,10 @@ RestreamerControlDock::RestreamerControlDock(QWidget *parent)
     auto *poll = new QTimer(this);
     poll->setInterval(3000);
     connect(poll, &QTimer::timeout, this, [this] {
-        if (isConfigured())
+        if (isConfigured()) {
+            loadSources();
             loadStatuses();
+        }
     });
     poll->start();
 }
@@ -446,7 +454,7 @@ void RestreamerControlDock::loadStatuses()
         const QString state = item ? item->data(STATE_ROLE).toString() : QString();
         const bool selected = item != nullptr;
         const bool active = state == "connecting" || state == "live" || state == "reconnecting";
-        startButton_->setEnabled(selected && !active);
+        startButton_->setEnabled(selected && !active && !sourceCombo_->currentData().toString().isEmpty());
         stopButton_->setEnabled(selected && active);
         editButton_->setEnabled(selected && !active);
         deleteButton_->setEnabled(selected);
