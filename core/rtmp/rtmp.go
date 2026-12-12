@@ -101,6 +101,7 @@ type channel struct {
 	colorInfo flvio.AMFMap
 	colorInfoVersion uint64
 	relaySubscribers map[string]chan av.Packet
+	closed bool
 
 	// Whether the stream has an audio track
 	hasAudio bool
@@ -142,16 +143,19 @@ func (ch *channel) Close() {
 		return
 	}
 
-	ch.publisher.Close()
-	ch.publisher = nil
-
 	ch.lock.Lock()
+	ch.closed = true
+	publisher := ch.publisher
+	ch.publisher = nil
 	for id, packets := range ch.relaySubscribers {
 		delete(ch.relaySubscribers, id)
 		close(packets)
 	}
 	ch.lock.Unlock()
 
+	if publisher != nil {
+		publisher.Close()
+	}
 	ch.queue.Close()
 }
 
