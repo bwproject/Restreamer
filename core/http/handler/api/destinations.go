@@ -16,6 +16,7 @@ import (
 	"sync"
 
 	"github.com/datarhei/core/v16/restream"
+	"github.com/datarhei/core/v16/rtmp"
 	"github.com/labstack/echo/v4"
 	"github.com/lithammer/shortuuid/v4"
 )
@@ -32,6 +33,7 @@ var destinationRegistryMu sync.Mutex
 type DestinationHandler struct {
 	restream restream.Restreamer
 	aead     cipher.AEAD
+	relay    rtmp.RelayController
 }
 
 type destinationRecord struct {
@@ -66,7 +68,7 @@ type destinationResponse struct {
 
 // NewDestinations creates a destination manager. The encryption key should be
 // a stable server secret; changing it makes previously stored stream keys unreadable.
-func NewDestinations(r restream.Restreamer, encryptionSecret string) (*DestinationHandler, error) {
+func NewDestinations(r restream.Restreamer, encryptionSecret string, relay rtmp.RelayController) (*DestinationHandler, error) {
 	if r == nil {
 		return nil, errors.New("restreamer is required")
 	}
@@ -82,7 +84,7 @@ func NewDestinations(r restream.Restreamer, encryptionSecret string) (*Destinati
 	if err != nil {
 		return nil, err
 	}
-	return &DestinationHandler{restream: r, aead: aead}, nil
+	return &DestinationHandler{restream: r, aead: aead, relay: relay}, nil
 }
 
 func (h *DestinationHandler) encrypt(value string) (string, error) {
@@ -257,13 +259,16 @@ func (h *DestinationHandler) Update(c echo.Context) error {
 	if err := validateDestination(input); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
+	id := c.Param("id")
+	if h.relayActive(id) {
+		return echo.NewHTTPError(http.StatusConflict, "stop the relay before updating its destination")
+	}
 	destinationRegistryMu.Lock()
 	defer destinationRegistryMu.Unlock()
 	records, err := h.load()
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "unable to load destinations")
 	}
-	id := c.Param("id")
 	record, ok := records[id]
 	if !ok {
 		return echo.NewHTTPError(http.StatusNotFound, "destination not found")
@@ -293,13 +298,18 @@ func (h *DestinationHandler) Update(c echo.Context) error {
 
 // Delete removes a destination definition.
 func (h *DestinationHandler) Delete(c echo.Context) error {
+	id := c.Param("id")
+	if h.relayActive(id) {
+		if err := h.relay.StopRelay(id); err != nil {
+			return echo.NewHTTPError(http.StatusInternalServerError, "unable to stop destination relay before deletion")
+		}
+	}
 	destinationRegistryMu.Lock()
 	defer destinationRegistryMu.Unlock()
 	records, err := h.load()
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "unable to load destinations")
 	}
-	id := c.Param("id")
 	if _, ok := records[id]; !ok {
 		return echo.NewHTTPError(http.StatusNotFound, "destination not found")
 	}
@@ -308,4 +318,111 @@ func (h *DestinationHandler) Delete(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "unable to save destination")
 	}
 	return c.NoContent(http.StatusNoContent)
+}
+
+
+// StartRelay starts the selected destination from an active RTMP ingest channel.
+func (h *DestinationHandler) StartRelay(c echo.Context) error {
+	if h.relay == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "RTMP relay controller is unavailable")
+	}
+	var input struct {
+		SourcePath string `json:"source_path"`
+	}
+	body := http.MaxBytesReader(c.Response(), c.Request().Body, 8<<10)
+	decoder := json.NewDecoder(body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&input); err != nil || strings.TrimSpace(input.SourcePath) == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "source_path is required")
+	}
+
+	id := c.Param("id")
+	destinationRegistryMu.Lock()
+	records, err := h.load()
+	if err != nil {
+		destinationRegistryMu.Unlock()
+		return echo.NewHTTPError(http.StatusInternalServerError, "unable to load destinations")
+	}
+	record, ok := records[id]
+	destinationRegistryMu.Unlock()
+	if !ok {
+		return echo.NewHTTPError(http.StatusNotFound, "destination not found")
+	}
+	key, err := h.decodeKey(record.EncryptedKey)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "unable to read destination credentials")
+	}
+	target, err := destinationTargetURL(record.URL, key)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "unable to prepare destination URL")
+	}
+	if err := h.relay.StartRelay(id, strings.TrimSpace(input.SourcePath), target, record.TrackMode == "multitrack", record.TrackID); err != nil {
+		return echo.NewHTTPError(http.StatusConflict, err.Error())
+	}
+	return c.JSON(http.StatusAccepted, map[string]string{"id": id, "state": "connecting"})
+}
+
+// StopRelay stops an active destination relay.
+func (h *DestinationHandler) StopRelay(c echo.Context) error {
+	if h.relay == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "RTMP relay controller is unavailable")
+	}
+	if err := h.relay.StopRelay(c.Param("id")); err != nil {
+		return echo.NewHTTPError(http.StatusNotFound, err.Error())
+	}
+	return c.NoContent(http.StatusNoContent)
+}
+
+// RelayStatus returns operational relay state without exposing destination credentials.
+func (h *DestinationHandler) RelayStatus(c echo.Context) error {
+	if h.relay == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "RTMP relay controller is unavailable")
+	}
+	id := c.Param("id")
+	for _, status := range h.relay.RelayStatuses() {
+		if status.ID == id {
+			return c.JSON(http.StatusOK, status)
+		}
+	}
+	return echo.NewHTTPError(http.StatusNotFound, "relay status not found")
+}
+
+// RelayStatuses returns all known relay states without exposing destination credentials.
+func (h *DestinationHandler) RelayStatuses(c echo.Context) error {
+	if h.relay == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "RTMP relay controller is unavailable")
+	}
+	return c.JSON(http.StatusOK, h.relay.RelayStatuses())
+}
+
+func destinationTargetURL(base, streamKey string) (string, error) {
+	parsed, err := url.Parse(strings.TrimSpace(base))
+	if err != nil || parsed.Host == "" || (parsed.Scheme != "rtmp" && parsed.Scheme != "rtmps") || parsed.User != nil {
+		return "", errors.New("invalid RTMP destination URL")
+	}
+	if streamKey == "" {
+		return "", errors.New("destination stream key is empty")
+	}
+	basePath := strings.TrimRight(parsed.EscapedPath(), "/")
+	escapedKey := url.PathEscape(streamKey)
+	parsed.RawPath = basePath + "/" + escapedKey
+	decodedPath, err := url.PathUnescape(parsed.RawPath)
+	if err != nil {
+		return "", err
+	}
+	parsed.Path = decodedPath
+	return parsed.String(), nil
+}
+
+
+func (h *DestinationHandler) relayActive(id string) bool {
+	if h.relay == nil {
+		return false
+	}
+	for _, status := range h.relay.RelayStatuses() {
+		if status.ID == id && status.State != "stopped" && status.State != "error" {
+			return true
+		}
+	}
+	return false
 }

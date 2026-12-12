@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/url"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/datarhei/core/v16/log"
 	"github.com/datarhei/core/v16/session"
 
+	"github.com/datarhei/joy4/av"
 	"github.com/datarhei/joy4/av/avutil"
 	"github.com/datarhei/joy4/av/pktque"
 	"github.com/datarhei/joy4/av/pubsub"
@@ -95,6 +97,11 @@ type channel struct {
 
 	// The metadata of the stream
 	metadata flvio.AMFMap
+	streams []av.CodecData
+	colorInfo flvio.AMFMap
+	colorInfoVersion uint64
+	relaySubscribers map[string]chan av.Packet
+	closed bool
 
 	// Whether the stream has an audio track
 	hasAudio bool
@@ -117,6 +124,7 @@ func newChannel(conn *rtmp.Conn, reference string, collector session.Collector) 
 		reference:  reference,
 		publisher:  newClient(conn, conn.URL.Path, collector),
 		subscriber: make(map[string]*client),
+		relaySubscribers: make(map[string]chan av.Packet),
 		collector:  collector,
 	}
 
@@ -131,13 +139,23 @@ func newChannel(conn *rtmp.Conn, reference string, collector session.Collector) 
 }
 
 func (ch *channel) Close() {
-	if ch.publisher == nil {
+	ch.lock.Lock()
+	if ch.closed {
+		ch.lock.Unlock()
 		return
 	}
-
-	ch.publisher.Close()
+	ch.closed = true
+	publisher := ch.publisher
 	ch.publisher = nil
+	for id, packets := range ch.relaySubscribers {
+		delete(ch.relaySubscribers, id)
+		close(packets)
+	}
+	ch.lock.Unlock()
 
+	if publisher != nil {
+		publisher.Close()
+	}
 	ch.queue.Close()
 }
 
@@ -234,6 +252,9 @@ type server struct {
 	// access to the map.
 	channels map[string]*channel
 	lock     sync.RWMutex
+
+	relayMu sync.RWMutex
+	relays map[string]*relayEntry
 }
 
 // New creates a new RTMP server according to the given config
@@ -251,6 +272,7 @@ func New(config Config) (Server, error) {
 		token:     config.Token,
 		logger:    config.Logger,
 		collector: config.Collector,
+		relays: make(map[string]*relayEntry),
 	}
 
 	if s.collector == nil {
@@ -295,6 +317,8 @@ func (s *server) ListenAndServeTLS(certFile, keyFile string) error {
 }
 
 func (s *server) Close() {
+	s.stopRelays()
+
 	// Stop listening
 	s.server.Close()
 
@@ -508,13 +532,14 @@ func (s *server) handlePublish(conn *rtmp.Conn) {
 
 	s.lock.Lock()
 
-	ch := s.channels[conn.URL.Path]
+	ch := s.channels[playPath]
 	if ch == nil {
 		reference := strings.TrimPrefix(strings.TrimSuffix(playPath, filepath.Ext(playPath)), s.app+"/")
 
 		// Create a new channel
 		ch = newChannel(conn, reference, s.collector)
 		ch.metadata = conn.GetMetaData()
+		ch.streams = append([]av.CodecData(nil), streams...)
 		ch.queue = pubsub.NewQueue()
 		ch.queue.WriteHeader(streams)
 
@@ -547,12 +572,30 @@ func (s *server) handlePublish(conn *rtmp.Conn) {
 		s.log(log.Linfo, "PUBLISH", "STREAM", playPath, stream.Type().String(), client)
 	}
 
-	// Ingest the data
-	err := avutil.CopyPackets(ch.queue, conn)
-	if err != nil {
-		if !errors.Is(err, io.EOF) {
-			s.log(log.Lerror, "PUBLISH", "ERROR", playPath, err.Error(), client)
+	// Ingest encoded packets without decoding or transcoding. The same immutable
+	// packet payload is also fanned out to active destination relays.
+	for {
+		pkt, readErr := conn.ReadPacket()
+		if readErr != nil {
+			if !errors.Is(readErr, io.EOF) {
+				s.log(log.Lerror, "PUBLISH", "ERROR", playPath, readErr.Error(), client)
+			}
+			break
 		}
+
+		colorInfo := conn.GetColorInfo()
+		ch.lock.Lock()
+		if !reflect.DeepEqual(ch.colorInfo, colorInfo) {
+			ch.colorInfo = copyAMFMap(colorInfo)
+			ch.colorInfoVersion++
+		}
+		ch.lock.Unlock()
+
+		if writeErr := ch.queue.WritePacket(pkt); writeErr != nil {
+			s.log(log.Lerror, "PUBLISH", "ERROR", playPath, writeErr.Error(), client)
+			break
+		}
+		ch.broadcastRelayPacket(pkt)
 	}
 
 	s.lock.Lock()
