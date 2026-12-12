@@ -532,7 +532,7 @@ func (s *server) handlePublish(conn *rtmp.Conn) {
 
 	s.lock.Lock()
 
-	ch := s.channels[conn.URL.Path]
+	ch := s.channels[playPath]
 	if ch == nil {
 		reference := strings.TrimPrefix(strings.TrimSuffix(playPath, filepath.Ext(playPath)), s.app+"/")
 
