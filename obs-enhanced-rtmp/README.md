@@ -79,7 +79,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DENABLE_FRONTEND
 cmake --build build --parallel
 ```
 
-Для Windows используйте workflow `.github/workflows/release.yml` и установите папку `bw-enhanced-rtmp` из ZIP в `%ProgramData%\\obs-studio\\plugins`.
+Для Windows используйте workflow `.github/workflows/build-obs-plugin.yml` и установите папку `bw-enhanced-rtmp` из ZIP в `%ProgramData%\\obs-studio\\plugins`.
 
 ## Безопасность
 
