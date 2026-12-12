@@ -19,6 +19,7 @@
 #include <QNetworkRequest>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QStandardItemModel>
 #include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -113,23 +114,26 @@ public:
         });
         connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
-        connect(provider_, &QComboBox::currentIndexChanged, this, [this](int) {
+        const auto updateMultiTrackAvailability = [this] {
+            const int multiIndex = trackMode_->findData("multitrack");
+            auto *model = qobject_cast<QStandardItemModel *>(trackMode_->model());
+            if (model && multiIndex >= 0 && model->item(multiIndex))
+                model->item(multiIndex)->setEnabled(provider_->currentData().toString() == "twitch");
+        };
+        connect(provider_, &QComboBox::currentTextChanged, this, [this, updateMultiTrackAvailability](const QString &) {
             if (provider_->currentData().toString() != "twitch" &&
                 trackMode_->currentData().toString() == "multitrack")
                 trackMode_->setCurrentIndex(trackMode_->findData("single"));
-            const bool multiAllowed = provider_->currentData().toString() == "twitch";
-            const int multiIndex = trackMode_->findData("multitrack");
-            if (multiIndex >= 0)
-                trackMode_->setItemEnabled(multiIndex, multiAllowed);
+            updateMultiTrackAvailability();
         });
-        connect(trackMode_, &QComboBox::currentIndexChanged, this, [this](int) {
+        connect(trackMode_, &QComboBox::currentTextChanged, this, [this](const QString &) {
             trackId_->setEnabled(trackMode_->currentData().toString() == "single");
         });
+        connect(clearKey_, &QCheckBox::toggled, streamKey_, [this](bool checked) {
+            streamKey_->setEnabled(!checked);
+        });
         trackId_->setEnabled(trackMode_->currentData().toString() == "single");
-        const bool multiAllowed = provider_->currentData().toString() == "twitch";
-        const int multiIndex = trackMode_->findData("multitrack");
-        if (multiIndex >= 0)
-            trackMode_->setItemEnabled(multiIndex, multiAllowed);
+        updateMultiTrackAvailability();
     }
 
     QJsonObject payload() const
@@ -422,7 +426,7 @@ void RestreamerControlDock::loadStatuses()
                 const quint64 bytes = static_cast<quint64>(relay.value("bytes_sent").toDouble());
                 const quint64 bitrate = static_cast<quint64>(relay.value("bitrate_bps").toDouble());
                 const QString error = relay.value("last_error").toString();
-                const QJsonObject destination = item->data(DESTINATION_ROLE).toJsonObject();
+                const QJsonObject destination = item->data(DESTINATION_ROLE).value<QJsonObject>();
                 QString label = QString("%1  ·  %2  ·  %3  ·  %4")
                     .arg(destination.value("name").toString() + "  ·  " +
                          destination.value("provider").toString().toUpper())
