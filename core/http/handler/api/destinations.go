@@ -259,13 +259,16 @@ func (h *DestinationHandler) Update(c echo.Context) error {
 	if err := validateDestination(input); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
+	id := c.Param("id")
+	if h.relayActive(id) {
+		return echo.NewHTTPError(http.StatusConflict, "stop the relay before updating its destination")
+	}
 	destinationRegistryMu.Lock()
 	defer destinationRegistryMu.Unlock()
 	records, err := h.load()
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "unable to load destinations")
 	}
-	id := c.Param("id")
 	record, ok := records[id]
 	if !ok {
 		return echo.NewHTTPError(http.StatusNotFound, "destination not found")
@@ -295,13 +298,18 @@ func (h *DestinationHandler) Update(c echo.Context) error {
 
 // Delete removes a destination definition.
 func (h *DestinationHandler) Delete(c echo.Context) error {
+	id := c.Param("id")
+	if h.relayActive(id) {
+		if err := h.relay.StopRelay(id); err != nil {
+			return echo.NewHTTPError(http.StatusInternalServerError, "unable to stop destination relay before deletion")
+		}
+	}
 	destinationRegistryMu.Lock()
 	defer destinationRegistryMu.Unlock()
 	records, err := h.load()
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "unable to load destinations")
 	}
-	id := c.Param("id")
 	if _, ok := records[id]; !ok {
 		return echo.NewHTTPError(http.StatusNotFound, "destination not found")
 	}
@@ -404,4 +412,17 @@ func destinationTargetURL(base, streamKey string) (string, error) {
 	}
 	parsed.Path = decodedPath
 	return parsed.String(), nil
+}
+
+
+func (h *DestinationHandler) relayActive(id string) bool {
+	if h.relay == nil {
+		return false
+	}
+	for _, status := range h.relay.RelayStatuses() {
+		if status.ID == id && status.State != "stopped" && status.State != "error" {
+			return true
+		}
+	}
+	return false
 }
