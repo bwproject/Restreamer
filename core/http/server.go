@@ -274,7 +274,8 @@ func NewServer(config Config) (Server, error) {
 	}
 
 	if config.Restream != nil && config.DestinationEncryptionSecret != "" {
-		destinations, err := api.NewDestinations(config.Restream, config.DestinationEncryptionSecret)
+		relayController, _ := config.RTMP.(rtmp.RelayController)
+		destinations, err := api.NewDestinations(config.Restream, config.DestinationEncryptionSecret, relayController)
 		if err != nil {
 			return nil, fmt.Errorf("unable to initialize destination manager: %w", err)
 		}
@@ -625,7 +626,11 @@ func (s *server) setRoutesV3(v3 *echo.Group) {
 			v3.POST("/destinations", s.handler.destinations.Create)
 			v3.PUT("/destinations/:id", s.handler.destinations.Update)
 			v3.DELETE("/destinations/:id", s.handler.destinations.Delete)
+			v3.POST("/destinations/:id/start", s.handler.destinations.StartRelay)
+			v3.POST("/destinations/:id/stop", s.handler.destinations.StopRelay)
 		}
+		v3.GET("/destinations/status", s.handler.destinations.RelayStatuses)
+		v3.GET("/destinations/:id/status", s.handler.destinations.RelayStatus)
 	}
 
 	// v3 Filesystems
