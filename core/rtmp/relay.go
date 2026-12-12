@@ -355,3 +355,53 @@ func copyAMFMap(source flvio.AMFMap) flvio.AMFMap {
 	}
 	return result
 }
+
+
+func (ch *channel) addRelaySubscriber(id string) (<-chan av.Packet, error) {
+	ch.lock.Lock()
+	defer ch.lock.Unlock()
+	if ch.relaySubscribers == nil {
+		ch.relaySubscribers = make(map[string]chan av.Packet)
+	}
+	if _, exists := ch.relaySubscribers[id]; exists {
+		return nil, fmt.Errorf("relay subscriber %q already exists", id)
+	}
+	packets := make(chan av.Packet, relaySubscriberBuffer)
+	ch.relaySubscribers[id] = packets
+	return packets, nil
+}
+
+func (ch *channel) removeRelaySubscriber(id string) {
+	ch.lock.Lock()
+	defer ch.lock.Unlock()
+	if packets, exists := ch.relaySubscribers[id]; exists {
+		delete(ch.relaySubscribers, id)
+		close(packets)
+	}
+}
+
+// broadcastRelayPacket never blocks the ingest path. A slow destination is
+// detached and its relay worker reconnects from a fresh keyframe.
+func (ch *channel) broadcastRelayPacket(pkt av.Packet) {
+	ch.lock.Lock()
+	defer ch.lock.Unlock()
+	if len(ch.relaySubscribers) == 0 {
+		return
+	}
+	packet := pkt
+	packet.Data = append([]byte(nil), pkt.Data...)
+	for id, packets := range ch.relaySubscribers {
+		select {
+		case packets <- packet:
+		default:
+			delete(ch.relaySubscribers, id)
+			close(packets)
+		}
+	}
+}
+
+func (ch *channel) getColorInfo() (flvio.AMFMap, uint64) {
+	ch.lock.RLock()
+	defer ch.lock.RUnlock()
+	return copyAMFMap(ch.colorInfo), ch.colorInfoVersion
+}
