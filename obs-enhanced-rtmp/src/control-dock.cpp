@@ -454,7 +454,7 @@ void RestreamerControlDock::loadStatuses()
         const QString state = item ? item->data(STATE_ROLE).toString() : QString();
         const bool selected = item != nullptr;
         const bool active = state == "connecting" || state == "live" || state == "reconnecting";
-        startButton_->setEnabled(selected && !active);
+        startButton_->setEnabled(selected && !active && !sourceCombo_->currentData().toString().isEmpty());
         stopButton_->setEnabled(selected && active);
         editButton_->setEnabled(selected && !active);
         deleteButton_->setEnabled(selected);
