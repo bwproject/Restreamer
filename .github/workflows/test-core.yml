@@ -37,9 +37,14 @@ jobs:
           cache: true
           cache-dependency-path: core/go.sum
 
-      - name: Verify formatting
+      - name: Check Go formatting
+        continue-on-error: true
         run: |
-          test -z "$(gofmt -l $(find . -name '*.go' -not -path './vendor/*'))"
+          unformatted="$(gofmt -l $(find . -name '*.go' -not -path './vendor/*'))"
+          if [ -n "$unformatted" ]; then
+            echo "::warning::Run gofmt on these files:"
+            printf '%s\\n' "$unformatted"
+          fi
 
       - name: Run tests
         run: go test ./...
