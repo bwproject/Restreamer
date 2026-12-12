@@ -35,6 +35,11 @@ type RelayController interface {
 	RelayStatuses() []RelayStatus
 }
 
+type relayPermanentError struct { err error }
+
+func (e relayPermanentError) Error() string { return e.err.Error() }
+func (e relayPermanentError) Unwrap() error { return e.err }
+
 type relayEntry struct {
 	mu     sync.RWMutex
 	cancel context.CancelFunc
@@ -150,7 +155,7 @@ func (s *server) StartRelay(id, sourcePath, targetURL string, multitrack bool, v
 	defer s.relayMu.Unlock()
 	if existing := s.relays[id]; existing != nil {
 		state := existing.snapshot().State
-		if state != "stopped" {
+		if state != "stopped" && state != "error" {
 			return fmt.Errorf("relay %q is already %s", id, state)
 		}
 	}
@@ -237,6 +242,11 @@ func (s *server) runRelay(ctx context.Context, entry *relayEntry, targetURL stri
 			entry.update(func(status *RelayStatus) { status.State = "stopped" })
 			return
 		}
+		var permanent relayPermanentError
+		if errors.As(err, &permanent) {
+			entry.update(func(status *RelayStatus) { status.State = "error"; status.LastError = permanent.Error() })
+			return
+		}
 		if err != nil && !errors.Is(err, io.EOF) {
 			entry.update(func(status *RelayStatus) { status.State = "reconnecting"; status.LastError = err.Error() })
 		} else {
@@ -281,7 +291,7 @@ func (s *server) relayOnce(ctx context.Context, entry *relayEntry, source *chann
 	conn.SetMultitrack(multitrack)
 	conn.SetMetaData(copyAMFMap(source.metadata))
 	if err := conn.WriteHeader(demuxer.selected); err != nil {
-		return err
+		return relayPermanentError{err: err}
 	}
 	packets, err := source.addRelaySubscriber(entry.snapshot().ID)
 	if err != nil {
