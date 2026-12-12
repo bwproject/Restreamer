@@ -23,6 +23,8 @@ jobs:
   test:
     name: Go test and vet
     runs-on: ubuntu-latest
+    env:
+      GOFLAGS: -mod=mod
     defaults:
       run:
         working-directory: core
