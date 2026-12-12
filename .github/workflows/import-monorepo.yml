@@ -1,0 +1,62 @@
+name: Import ProjectBW components into monorepo
+
+on:
+  push:
+    branches:
+      - chore/monorepo-layout
+    paths:
+      - .github/workflows/import-monorepo.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monorepo-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout monorepo
+        uses: actions/checkout@v4
+        with:
+          ref: chore/monorepo-layout
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Import UI with full Git history
+        run: |
+          if [ ! -d ui/.git ] && [ ! -f ui/package.json ]; then
+            git subtree add --prefix=ui https://github.com/bwproject/restreamer-ui.git main
+          else
+            echo "ui/ already exists; refusing to overwrite it."
+            exit 1
+          fi
+
+      - name: Import Core with full Git history
+        run: |
+          if [ ! -d core/.git ] && [ ! -f core/go.mod ]; then
+            git subtree add --prefix=core https://github.com/bwproject/core.git main
+          else
+            echo "core/ already exists; refusing to overwrite it."
+            exit 1
+          fi
+
+      - name: Import OBS plugin with full Git history
+        run: |
+          if [ ! -d obs-enhanced-rtmp/.git ] && [ ! -f obs-enhanced-rtmp/CMakeLists.txt ]; then
+            git subtree add --prefix=obs-enhanced-rtmp https://github.com/bwproject/obs-enhanced-rtmp.git main
+          else
+            echo "obs-enhanced-rtmp/ already exists; refusing to overwrite it."
+            exit 1
+          fi
+
+      - name: Push imported monorepo branch
+        run: git push origin chore/monorepo-layout
