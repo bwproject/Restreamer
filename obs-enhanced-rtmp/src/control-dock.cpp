@@ -195,8 +195,8 @@ void RestreamerControlDock::loadDestinations()
         for (const QJsonValue &value : document.array()) {
             const QJsonObject destination = value.toObject();
             auto *item = new QListWidgetItem(
-                QString("%1  ·  %2").arg(destination.value("name").toString(),
-                                           destination.value("provider").toString().toUpper()),
+                QString("%1  ·  %2").arg(destination.value("name").toString())
+                                   .arg(destination.value("provider").toString().toUpper()),
                 destinationList_);
             item->setData(ID_ROLE, destination.value("id").toString());
             item->setData(STATE_ROLE, "stopped");
@@ -253,8 +253,10 @@ void RestreamerControlDock::loadStatuses()
                 const quint64 bitrate = static_cast<quint64>(relay.value("bitrate_bps").toDouble());
                 const QString error = relay.value("last_error").toString();
                 QString label = QString("%1  ·  %2  ·  %3  ·  %4")
-                    .arg(item->text().section("  ·  ", 0, 1),
-                         state.toUpper(), formatBitrate(bitrate), formatBytes(bytes));
+                    .arg(item->text().section("  ·  ", 0, 1))
+                    .arg(state.toUpper())
+                    .arg(formatBitrate(bitrate))
+                    .arg(formatBytes(bytes));
                 if (!error.isEmpty())
                     label += QString("\n%1").arg(error);
                 item->setText(label);
