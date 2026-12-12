@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"path"
+	"strings"
 	"sync"
 	"time"
 
@@ -253,11 +255,11 @@ func (s *server) runRelay(ctx context.Context, entry *relayEntry, targetURL stri
 		}
 		var permanent relayPermanentError
 		if errors.As(err, &permanent) {
-			entry.update(func(status *RelayStatus) { status.State = "error"; status.LastError = permanent.Error() })
+			entry.update(func(status *RelayStatus) { status.State = "error"; status.LastError = safeRelayError(permanent, targetURL) })
 			return
 		}
 		if err != nil && !errors.Is(err, io.EOF) {
-			entry.update(func(status *RelayStatus) { status.State = "reconnecting"; status.LastError = err.Error() })
+			entry.update(func(status *RelayStatus) { status.State = "reconnecting"; status.LastError = safeRelayError(err, targetURL) })
 		} else {
 			entry.update(func(status *RelayStatus) { status.State = "reconnecting"; status.LastError = "source stream ended; waiting to reconnect" })
 		}
@@ -439,4 +441,24 @@ func (ch *channel) getColorInfo() (flvio.AMFMap, uint64) {
 	ch.lock.RLock()
 	defer ch.lock.RUnlock()
 	return copyAMFMap(ch.colorInfo), ch.colorInfoVersion
+}
+
+func safeRelayError(err error, targetURL string) string {
+	message := err.Error()
+	parsed, parseErr := url.Parse(targetURL)
+	if parseErr != nil {
+		return message
+	}
+	escapedPath := parsed.EscapedPath()
+	if escapedPath != "" {
+		message = strings.ReplaceAll(message, escapedPath, "/[redacted]")
+	}
+	if parsed.Path != "" {
+		message = strings.ReplaceAll(message, parsed.Path, "/[redacted]")
+		key := path.Base(parsed.Path)
+		if key != "." && key != "/" {
+			message = strings.ReplaceAll(message, key, "[redacted]")
+		}
+	}
+	return message
 }
