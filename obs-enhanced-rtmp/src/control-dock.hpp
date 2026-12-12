@@ -24,6 +24,9 @@ private:
     QListWidget *destinationList_ = nullptr;
     QLabel *statusLabel_ = nullptr;
     QPushButton *connectButton_ = nullptr;
+    QPushButton *addButton_ = nullptr;
+    QPushButton *editButton_ = nullptr;
+    QPushButton *deleteButton_ = nullptr;
     QPushButton *startButton_ = nullptr;
     QPushButton *stopButton_ = nullptr;
     QNetworkAccessManager *network_ = nullptr;
@@ -34,6 +37,9 @@ private:
     void loadDestinations();
     void loadSources();
     void loadStatuses();
+    void addDestination();
+    void editDestination();
+    void deleteDestination();
     void startSelected();
     void stopSelected();
     void sendRequest(const QString &method, const QString &path, const QByteArray &body,
