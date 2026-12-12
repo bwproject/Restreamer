@@ -23,6 +23,7 @@ private:
     QComboBox *sourceCombo_ = nullptr;
     QListWidget *destinationList_ = nullptr;
     QLabel *statusLabel_ = nullptr;
+    QLabel *serverStatsLabel_ = nullptr;
     QPushButton *connectButton_ = nullptr;
     QPushButton *addButton_ = nullptr;
     QPushButton *editButton_ = nullptr;
@@ -37,6 +38,7 @@ private:
     void loadDestinations();
     void loadSources();
     void loadStatuses();
+    void loadServerStats();
     void addDestination();
     void editDestination();
     void deleteDestination();
