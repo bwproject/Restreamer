@@ -148,11 +148,16 @@ docker run -d --restart=always --name restreamer \
 - [Руководство](https://docs.datarhei.com/restreamer/knowledge-base/manual)
 - [Инструкции](https://docs.datarhei.com/restreamer/knowledge-base/user-guides)
 
+
+## Единый репозиторий ProjectBW
+
+Весь проект теперь развивается в одном репозитории. Исходники расположены в каталогах [core/](./core), [ui/](./ui) и [obs-enhanced-rtmp/](./obs-enhanced-rtmp). Сборка Docker-образа использует локальные каталоги — отдельные checkout компонентов больше не требуются. Подробнее: [MONOREPO.md](./MONOREPO.md).
+
 ## ProjectBW Enhanced Broadcasting для OBS → Restreamer
 
 Для отправки **Enhanced RTMP / Multitrack Video из OBS непосредственно в Restreamer** предусмотрен отдельный плагин:
 
-**[ProjectBW Enhanced RTMP for OBS](https://github.com/bwproject/obs-enhanced-rtmp)**
+**[ProjectBW Enhanced RTMP for OBS](./obs-enhanced-rtmp)**
 
 Плагин специально разработан для ProjectBW Restreamer. Он добавляет в OBS отдельный сервис **ProjectBW Restreamer (Enhanced RTMP)**, чтобы использовать штатный механизм OBS Enhanced Broadcasting без авторизации в Twitch.
 

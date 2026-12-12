@@ -8,8 +8,6 @@ on:
       - "docs/**"
       - "**/*.md"
       - ".github/workflows/build_bundle.yaml"
-  repository_dispatch:
-    types: [projectbw-core-updated, projectbw-ui-updated]
   schedule:
     - cron: "15 4 * * *"
   workflow_dispatch:
@@ -41,33 +39,22 @@ jobs:
       ui_sha: ${{ steps.ui.outputs.sha }}
       core_sha: ${{ steps.core.outputs.sha }}
     steps:
-      - name: Checkout ProjectBW UI
+      - name: Checkout monorepo
         uses: actions/checkout@v4
         with:
-          repository: bwproject/restreamer-ui
-          ref: main
-          path: ui
+          fetch-depth: 0
 
-      - name: Read UI version
+      - name: Read component versions
         id: ui
-        working-directory: ui
         run: |
-          echo "version=$(jq -r '.version' package.json)" >> "$GITHUB_OUTPUT"
-          bundle=$(jq -r '.bundle | sub("^restreamer-v"; "")' package.json)
+          echo "version=$(jq -r '.version' ui/package.json)" >> "$GITHUB_OUTPUT"
+          bundle=$(jq -r '.bundle | sub("^restreamer-v"; "")' ui/package.json)
           echo "bundle=$bundle" >> "$GITHUB_OUTPUT"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-      - name: Checkout ProjectBW Core
-        uses: actions/checkout@v4
-        with:
-          repository: bwproject/core
-          ref: main
-          path: core
+          echo "sha=$(git log -1 --format=%H -- ui)" >> "$GITHUB_OUTPUT"
 
       - name: Record Core revision
         id: core
-        working-directory: core
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: echo "sha=$(git log -1 --format=%H -- core)" >> "$GITHUB_OUTPUT"
 
       - name: Show build inputs
         run: |
@@ -111,20 +98,6 @@ jobs:
     steps:
       - name: Checkout bundle repository
         uses: actions/checkout@v4
-
-      - name: Checkout ProjectBW Core
-        uses: actions/checkout@v4
-        with:
-          repository: bwproject/core
-          ref: ${{ needs.versions.outputs.core_sha }}
-          path: core
-
-      - name: Checkout ProjectBW UI
-        uses: actions/checkout@v4
-        with:
-          repository: bwproject/restreamer-ui
-          ref: ${{ needs.versions.outputs.ui_sha }}
-          path: ui
 
       - name: Prepare image name
         id: image

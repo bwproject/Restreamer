@@ -1,0 +1,32 @@
+name: Build OBS Enhanced RTMP plugin
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "obs-enhanced-rtmp/**"
+      - ".github/workflows/build-obs-plugin.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "obs-enhanced-rtmp/**"
+      - ".github/workflows/build-obs-plugin.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux x86_64 compile check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build libobs-dev
+      - name: Configure
+        run: cmake -S obs-enhanced-rtmp -B build/obs-linux -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+      - name: Build
+        run: cmake --build build/obs-linux --parallel
