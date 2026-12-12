@@ -175,7 +175,7 @@ func (s *server) StopRelay(id string) error {
 	entry.cancel()
 	select {
 	case <-entry.done:
-	case <-time.After(5 * time.Second):
+	case <-time.After(15 * time.Second):
 		return fmt.Errorf("timed out stopping relay %q", id)
 	}
 	return nil
@@ -262,7 +262,7 @@ func (s *server) relayOnce(ctx context.Context, entry *relayEntry, source *chann
 	if err != nil {
 		return err
 	}
-	conn, err := joyrtmp.Dial(targetURL, joyrtmp.DialOptions{SetupTimeout: 10 * time.Second})
+	conn, err := joyrtmp.DialTimeout(targetURL, 5*time.Second, joyrtmp.DialOptions{SetupTimeout: 10 * time.Second})
 	if err != nil {
 		return err
 	}
@@ -270,6 +270,7 @@ func (s *server) relayOnce(ctx context.Context, entry *relayEntry, source *chann
 	if err := conn.Prepare(); err != nil {
 		return err
 	}
+	_ = conn.SetWriteIdleTimeout(10 * time.Second)
 	conn.SetMultitrack(multitrack)
 	conn.SetMetaData(copyAMFMap(source.metadata))
 	if err := conn.WriteHeader(demuxer.selected); err != nil {
@@ -331,6 +332,11 @@ func (s *server) relayOnce(ctx context.Context, entry *relayEntry, source *chann
 			}
 			now := time.Now()
 			bytesSent := conn.TxBytes()
+			entry.update(func(status *RelayStatus) {
+				status.State = "live"
+				status.BytesSent = bytesSent
+				status.LastError = ""
+			})
 			if now.Sub(lastSample) >= time.Second {
 				delta := bytesSent - lastBytes
 				entry.update(func(status *RelayStatus) {
