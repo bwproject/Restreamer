@@ -5,6 +5,7 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFormLayout>
+#include <QHash>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -215,6 +216,11 @@ RestreamerControlDock::RestreamerControlDock(QWidget *parent)
     connectionButtons->addWidget(connectButton_);
     root->addLayout(connectionButtons);
 
+    serverStatsLabel_ = new QLabel("Сервер: ожидание данных…", this);
+    serverStatsLabel_->setWordWrap(true);
+    serverStatsLabel_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    root->addWidget(serverStatsLabel_);
+
     root->addWidget(new QLabel("Входящий поток OBS", this));
     sourceCombo_ = new QComboBox(this);
     sourceCombo_->setMinimumContentsLength(18);
@@ -279,6 +285,7 @@ RestreamerControlDock::RestreamerControlDock(QWidget *parent)
         if (isConfigured()) {
             loadSources();
             loadStatuses();
+            loadServerStats();
         }
     });
     poll->start();
@@ -367,6 +374,7 @@ void RestreamerControlDock::refresh()
     loadDestinations();
     loadSources();
     loadStatuses();
+    loadServerStats();
 }
 
 void RestreamerControlDock::loadDestinations()
@@ -468,6 +476,90 @@ void RestreamerControlDock::loadStatuses()
         stopButton_->setEnabled(selected && active);
         editButton_->setEnabled(selected && !active);
         deleteButton_->setEnabled(selected);
+    });
+}
+
+void RestreamerControlDock::loadServerStats()
+{
+    // Session collector exposes the live RTMP publisher and subscriber bitrates.
+    sendRequest("GET", "/api/v3/session/active?collectors=rtmp", {}, [this](int status, const QByteArray &payload) {
+        if (status < 200 || status >= 300)
+            return;
+
+        const QJsonObject root = QJsonDocument::fromJson(payload).object();
+        const QJsonArray sessions = root.value("rtmp").toArray();
+        int publishers = 0;
+        double incomingKbit = 0.0;
+        double outgoingKbit = 0.0;
+        for (const QJsonValue &value : sessions) {
+            const QJsonObject session = value.toObject();
+            const QString extra = session.value("extra").toString();
+            if (extra.startsWith("publish:")) {
+                ++publishers;
+                incomingKbit += session.value("bandwidth_rx_kbit").toDouble();
+            } else {
+                outgoingKbit += session.value("bandwidth_tx_kbit").toDouble();
+            }
+        }
+
+        const QString sessionSummary = QString("RTMP: %1 входящих · IN %2 Mbps · OUT %3 Mbps")
+            .arg(publishers)
+            .arg(incomingKbit / 1024.0, 0, 'f', 2)
+            .arg(outgoingKbit / 1024.0, 0, 'f', 2);
+
+        QJsonObject query;
+        query.insert("timerange_sec", 0);
+        query.insert("interval_sec", 0);
+        QJsonArray metrics;
+        for (const QString &name : {QString("cpu_user"), QString("cpu_system"),
+                                    QString("mem_total"), QString("mem_free"),
+                                    QString("uptime_uptime")}) {
+            QJsonObject metric;
+            metric.insert("name", name);
+            metric.insert("labels", QJsonObject());
+            metrics.append(metric);
+        }
+        query.insert("metrics", metrics);
+
+        sendRequest("POST", "/api/v3/metrics",
+                    QJsonDocument(query).toJson(QJsonDocument::Compact),
+                    [this, sessionSummary](int metricStatus, const QByteArray &metricPayload) {
+            if (metricStatus < 200 || metricStatus >= 300) {
+                serverStatsLabel_->setText(sessionSummary + "\nСистемные метрики недоступны.");
+                return;
+            }
+
+            const QJsonObject response = QJsonDocument::fromJson(metricPayload).object();
+            const QJsonArray values = response.value("metrics").toArray();
+            QHash<QString, double> latest;
+            for (const QJsonValue &entry : values) {
+                const QJsonObject metric = entry.toObject();
+                const QJsonArray samples = metric.value("values").toArray();
+                if (samples.isEmpty())
+                    continue;
+                const QJsonArray sample = samples.last().toArray();
+                if (sample.size() >= 2)
+                    latest.insert(metric.value("name").toString(), sample.at(1).toDouble());
+            }
+
+            const double cpu = latest.value("cpu_user") + latest.value("cpu_system");
+            const double total = latest.value("mem_total");
+            const double free = latest.value("mem_free");
+            const double usedPercent = total > 0.0 ? ((total - free) / total) * 100.0 : 0.0;
+            const quint64 uptime = static_cast<quint64>(latest.value("uptime_uptime"));
+            const quint64 days = uptime / 86400;
+            const quint64 hours = (uptime % 86400) / 3600;
+            const quint64 minutes = (uptime % 3600) / 60;
+
+            serverStatsLabel_->setText(
+                QString("Сервер: CPU %1% · RAM %2% (%3 / %4) · Uptime %5д %6ч %7м\n%8")
+                    .arg(cpu, 0, 'f', 1)
+                    .arg(usedPercent, 0, 'f', 1)
+                    .arg(formatBytes(static_cast<quint64>(qMax(0.0, total - free))))
+                    .arg(formatBytes(static_cast<quint64>(qMax(0.0, total))))
+                    .arg(days).arg(hours).arg(minutes)
+                    .arg(sessionSummary));
+        });
     });
 }
 
