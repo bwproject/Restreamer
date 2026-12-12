@@ -23,13 +23,15 @@ import (
 const destinationMetadataKey = "projectbw.destinations.v1"
 const destinationMaxBody = 64 << 10
 
+// Shared across HTTP and HTTPS server instances, which may serve the same registry.
+var destinationRegistryMu sync.Mutex
+
 // DestinationHandler manages output destination definitions. Stream keys are
 // encrypted before they are written to the Restreamer metadata store and are
 // never returned by the API.
 type DestinationHandler struct {
 	restream restream.Restreamer
 	aead     cipher.AEAD
-	mu       sync.Mutex
 }
 
 type destinationRecord struct {
@@ -193,8 +195,8 @@ func validateDestination(input destinationRequest) error {
 
 // List returns configured destinations without exposing their stream keys.
 func (h *DestinationHandler) List(c echo.Context) error {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+	destinationRegistryMu.Lock()
+	defer destinationRegistryMu.Unlock()
 	records, err := h.load()
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "unable to load destinations")
