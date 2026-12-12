@@ -9,6 +9,9 @@
  */
 
 #include <obs-module.h>
+#include <obs-frontend-api.h>
+
+#include "control-dock.hpp"
 
 #include <string>
 
@@ -19,6 +22,7 @@
 namespace {
 
 constexpr const char *SERVICE_ID = "bw_restreamer";
+constexpr const char *DOCK_ID = "projectbw_restreamer_control";
 constexpr const char *DEFAULT_CONFIG_URL = "http://127.0.0.1:8080/api/v1/rtmp/enhanced/config";
 
 struct RestreamerService {
@@ -155,13 +159,20 @@ bool obs_module_load(void)
 
     obs_register_service(&info);
 
+    auto *dock = new RestreamerControlDock();
+    if (!obs_frontend_add_dock_by_id(DOCK_ID, "ProjectBW Restreamer", dock)) {
+        delete dock;
+        blog(LOG_WARNING, "ProjectBW Restreamer control dock could not be registered");
+    }
+
     blog(LOG_INFO, "ProjectBW Restreamer Enhanced RTMP service registered (version %s). "
                    "The Restreamer configuration API must be available to start multitrack output.",
-            PLUGIN_VERSION);
+         PLUGIN_VERSION);
     return true;
 }
 
 void obs_module_unload(void)
 {
+    obs_frontend_remove_dock(DOCK_ID);
     blog(LOG_INFO, "ProjectBW Restreamer Enhanced RTMP service unloaded");
 }

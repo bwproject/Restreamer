@@ -4,8 +4,8 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/common/bootstrap.cmake" NO_POLICY_SCO
 
 project(${_name} VERSION ${_version})
 
-option(ENABLE_FRONTEND_API "Use obs-frontend-api for UI functionality" OFF)
-option(ENABLE_QT "Use Qt functionality" OFF)
+option(ENABLE_FRONTEND_API "Use obs-frontend-api for UI functionality" ON)
+option(ENABLE_QT "Use Qt functionality" ON)
 
 include(compilerconfig)
 include(defaults)
@@ -13,12 +13,22 @@ include(helpers)
 
 add_library(${CMAKE_PROJECT_NAME} MODULE
     src/plugin-main.cpp
+    src/control-dock.cpp
+    src/control-dock.hpp
 )
 
 if(NOT TARGET OBS::libobs)
     find_package(libobs REQUIRED)
 endif()
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE OBS::libobs)
+find_package(obs-frontend-api REQUIRED)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Network)
+
+target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE
+    OBS::libobs
+    OBS::obs-frontend-api
+    Qt6::Widgets
+    Qt6::Network
+)
 target_compile_features(${CMAKE_PROJECT_NAME} PRIVATE cxx_std_17)
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     PLUGIN_VERSION="${PROJECT_VERSION}"
