@@ -86,6 +86,7 @@ type Config struct {
 	Cors          CorsConfig
 	RTMP          rtmp.Server
 	EnhancedRTMP  api.EnhancedRTMPConfig
+	DestinationEncryptionSecret string
 	SRT           srt.Server
 	JWT           jwt.JWT
 	Config        cfgstore.Store
@@ -117,6 +118,7 @@ type server struct {
 		graph      *api.GraphHandler
 		jwt        jwt.JWT
 		enhancedRTMP *api.EnhancedRTMPHandler
+		destinations *api.DestinationHandler
 	}
 
 	v3handler struct {
@@ -269,6 +271,14 @@ func NewServer(config Config) (Server, error) {
 
 	if config.EnhancedRTMP.Enabled {
 		s.handler.enhancedRTMP = api.NewEnhancedRTMP(config.EnhancedRTMP)
+	}
+
+	if config.Restream != nil && config.DestinationEncryptionSecret != "" {
+		destinations, err := api.NewDestinations(config.Restream, config.DestinationEncryptionSecret)
+		if err != nil {
+			return nil, fmt.Errorf("unable to initialize destination manager: %w", err)
+		}
+		s.handler.destinations = destinations
 	}
 
 	if config.SRT != nil {
@@ -605,6 +615,16 @@ func (s *server) setRoutesV3(v3 *echo.Group) {
 
 				v3.PUT("/process/:id/playout/:inputid/stream", s.v3handler.playout.SetStream)
 			}
+		}
+	}
+
+	// ProjectBW destination registry. Secrets are write-only and encrypted at rest.
+	if s.handler.destinations != nil {
+		v3.GET("/destinations", s.handler.destinations.List)
+		if !s.readOnly {
+			v3.POST("/destinations", s.handler.destinations.Create)
+			v3.PUT("/destinations/:id", s.handler.destinations.Update)
+			v3.DELETE("/destinations/:id", s.handler.destinations.Delete)
 		}
 	}
 

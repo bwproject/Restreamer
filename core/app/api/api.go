@@ -1013,6 +1013,7 @@ func (a *api) start() error {
 			Origins: cfg.Storage.CORS.Origins,
 		},
 		RTMP: a.rtmpserver,
+		DestinationEncryptionSecret: cfg.API.Auth.JWT.Secret,
 		EnhancedRTMP: http.EnhancedRTMPConfig{
 			Enabled:    cfg.RTMP.Enable,
 			Address:    cfg.RTMP.Address,

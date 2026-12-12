@@ -1,0 +1,55 @@
+name: 'CI: Go core tests'
+
+on:
+  pull_request:
+    paths:
+      - 'core/**'
+      - '.github/workflows/test-core.yml'
+  push:
+    branches: ['main']
+    paths:
+      - 'core/**'
+      - '.github/workflows/test-core.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Go test and vet
+    runs-on: ubuntu-latest
+    env:
+      GOFLAGS: -mod=mod
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache: true
+          cache-dependency-path: core/go.sum
+
+      - name: Check Go formatting
+        continue-on-error: true
+        run: |
+          unformatted="$(gofmt -l $(find . -name '*.go' -not -path './vendor/*'))"
+          if [ -n "$unformatted" ]; then
+            echo "::warning::Run gofmt on these files:"
+            printf '%s\\n' "$unformatted"
+          fi
+
+      - name: Run tests
+        run: go test ./http/handler/api ./http
+
+      - name: Run go vet
+        run: go vet ./http/handler/api ./http
