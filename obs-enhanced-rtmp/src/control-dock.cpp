@@ -506,7 +506,7 @@ void RestreamerControlDock::deleteDestination()
     if (!item)
         return;
     const QString id = item->data(ID_ROLE).toString();
-    const QString name = item->data(DESTINATION_ROLE).toJsonObject().value("name").toString();
+    const QString name = item->data(DESTINATION_ROLE).value<QJsonObject>().value("name").toString();
     if (QMessageBox::question(this, "Удалить направление",
                               QString("Удалить «%1»? Активная ретрансляция будет остановлена.").arg(name),
                               QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
