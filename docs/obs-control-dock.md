@@ -22,7 +22,7 @@ The destination list is populated from `GET /api/v3/destinations`.
 
 The dock polls relay status every three seconds and displays the state, outgoing bitrate, bytes sent, and the last relay error. Stream keys are never fetched by the dock.
 
-Destination creation and editing are still managed through the Core API or another management interface; this first dock iteration focuses on monitoring and relay lifecycle.
+The dock can create and edit destinations through `POST /api/v3/destinations` and `PUT /api/v3/destinations/{id}`. It supports Twitch, YouTube, RTMP, and RTMPS providers. Twitch can use either a single selected video track or Enhanced RTMP multitrack mode; other providers use single-track mode. A blank stream-key field during editing preserves the current encrypted key. The explicit clear-key option removes it. `DELETE /api/v3/destinations/{id}` removes a destination and stops its active relay first.
 
 ## Network requirements
 
