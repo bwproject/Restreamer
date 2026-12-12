@@ -225,8 +225,8 @@ func (h *DestinationHandler) Create(c echo.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "unable to protect stream key")
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
+	destinationRegistryMu.Lock()
+	defer destinationRegistryMu.Unlock()
 	records, err := h.load()
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "unable to load destinations")
@@ -257,8 +257,8 @@ func (h *DestinationHandler) Update(c echo.Context) error {
 	if err := validateDestination(input); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
+	destinationRegistryMu.Lock()
+	defer destinationRegistryMu.Unlock()
 	records, err := h.load()
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "unable to load destinations")
@@ -293,8 +293,8 @@ func (h *DestinationHandler) Update(c echo.Context) error {
 
 // Delete removes a destination definition.
 func (h *DestinationHandler) Delete(c echo.Context) error {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+	destinationRegistryMu.Lock()
+	defer destinationRegistryMu.Unlock()
 	records, err := h.load()
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "unable to load destinations")
