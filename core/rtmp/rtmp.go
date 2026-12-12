@@ -139,11 +139,11 @@ func newChannel(conn *rtmp.Conn, reference string, collector session.Collector) 
 }
 
 func (ch *channel) Close() {
-	if ch.publisher == nil {
+	ch.lock.Lock()
+	if ch.closed {
+		ch.lock.Unlock()
 		return
 	}
-
-	ch.lock.Lock()
 	ch.closed = true
 	publisher := ch.publisher
 	ch.publisher = nil
