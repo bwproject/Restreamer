@@ -15,7 +15,7 @@ This repository is the single source of truth for the ProjectBW Restreamer produ
 
 All new development happens in this repository. The former component repositories are migration sources only; after the monorepo import is reviewed and merged, component changes should be made under the corresponding directory here.
 
-The import workflow uses `git subtree` without `--squash`, so the component commit histories are retained in the monorepo. It deliberately refuses to overwrite a component directory that already exists.
+The initial import was completed with `git subtree` without `--squash`, so the component commit histories are retained in the monorepo. All three component trees are now committed under their respective directories.
 
 ## Build
 
