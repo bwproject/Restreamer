@@ -301,6 +301,14 @@ bool RestreamerControlDock::isConfigured()
         setStatus("Укажите корректный URL Restreamer (http:// или https://), без логина и пароля.", true);
         return false;
     }
+
+    const QString host = base.host().toLower();
+    const bool loopback = host == "localhost" || host == "127.0.0.1" || host == "::1";
+    if (base.scheme() == "http" && !loopback) {
+        setStatus("Для удалённого Restreamer используйте HTTPS: HTTP передаёт API-токен без шифрования.", true);
+        return false;
+    }
+
     if (tokenEdit_->text().trimmed().isEmpty()) {
         setStatus("Введите API Bearer token.", true);
         return false;
@@ -318,6 +326,8 @@ void RestreamerControlDock::sendRequest(const QString &method, const QString &pa
                                         const std::function<void(int, const QByteArray &)> &done)
 {
     QNetworkRequest request(QUrl(apiUrl(path)));
+    // Never forward the API bearer token through an HTTP redirect to another host.
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     request.setRawHeader("Authorization", QByteArray("Bearer ") + tokenEdit_->text().trimmed().toUtf8());
     request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
 
