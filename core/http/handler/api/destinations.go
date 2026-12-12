@@ -71,7 +71,8 @@ func NewDestinations(r restream.Restreamer, encryptionSecret string) (*Destinati
 	if strings.TrimSpace(encryptionSecret) == "" {
 		return nil, errors.New("destination encryption secret is required")
 	}
-	block, err := aes.NewCipher(sha256.Sum256([]byte(encryptionSecret))[:])
+	keyHash := sha256.Sum256([]byte(encryptionSecret))
+	block, err := aes.NewCipher(keyHash[:])
 	if err != nil {
 		return nil, err
 	}
