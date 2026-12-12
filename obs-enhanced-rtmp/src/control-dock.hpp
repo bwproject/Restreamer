@@ -1,0 +1,40 @@
+#pragma once
+
+#include <QWidget>
+
+class QComboBox;
+class QLineEdit;
+class QListWidget;
+class QLabel;
+class QPushButton;
+class QNetworkAccessManager;
+class QNetworkReply;
+class QJsonArray;
+
+class RestreamerControlDock final : public QWidget {
+public:
+    explicit RestreamerControlDock(QWidget *parent = nullptr);
+
+private:
+    QLineEdit *serverEdit_ = nullptr;
+    QLineEdit *tokenEdit_ = nullptr;
+    QComboBox *sourceCombo_ = nullptr;
+    QListWidget *destinationList_ = nullptr;
+    QLabel *statusLabel_ = nullptr;
+    QPushButton *connectButton_ = nullptr;
+    QPushButton *startButton_ = nullptr;
+    QPushButton *stopButton_ = nullptr;
+    QNetworkAccessManager *network_ = nullptr;
+
+    QString apiUrl(const QString &path) const;
+    bool isConfigured();
+    void refresh();
+    void loadDestinations();
+    void loadSources();
+    void loadStatuses();
+    void startSelected();
+    void stopSelected();
+    void sendRequest(const QString &method, const QString &path, const QByteArray &body,
+                     const std::function<void(int, const QByteArray &)> &done);
+    void setStatus(const QString &message, bool error = false);
+};
