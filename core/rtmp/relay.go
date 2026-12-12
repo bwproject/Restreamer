@@ -215,6 +215,15 @@ func (s *server) stopRelays() {
 	for _, entry := range entries {
 		entry.cancel()
 	}
+	deadline := time.NewTimer(15 * time.Second)
+	defer deadline.Stop()
+	for _, entry := range entries {
+		select {
+		case <-entry.done:
+		case <-deadline.C:
+			return
+		}
+	}
 }
 
 func (s *server) runRelay(ctx context.Context, entry *relayEntry, targetURL string, multitrack bool, videoTrack uint32) {
@@ -277,7 +286,7 @@ func (s *server) relayOnce(ctx context.Context, entry *relayEntry, source *chann
 	streams := append([]av.CodecData(nil), source.streams...)
 	demuxer, err := selectRelayTracks(streams, multitrack, videoTrack)
 	if err != nil {
-		return err
+		return relayPermanentError{err: err}
 	}
 	conn, err := joyrtmp.DialTimeout(targetURL, 5*time.Second, joyrtmp.DialOptions{SetupTimeout: 10 * time.Second})
 	if err != nil {
