@@ -360,6 +360,9 @@ func copyAMFMap(source flvio.AMFMap) flvio.AMFMap {
 func (ch *channel) addRelaySubscriber(id string) (<-chan av.Packet, error) {
 	ch.lock.Lock()
 	defer ch.lock.Unlock()
+	if ch.closed {
+		return nil, errors.New("source stream has already closed")
+	}
 	if ch.relaySubscribers == nil {
 		ch.relaySubscribers = make(map[string]chan av.Packet)
 	}
