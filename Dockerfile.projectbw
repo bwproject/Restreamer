@@ -26,7 +26,7 @@ RUN go mod download && make release && make import && make ffmigrate
 FROM --platform=linux/amd64 ${UI_BUILD_IMAGE} AS ui-builder
 COPY --from=ui . /ui
 WORKDIR /ui
-RUN yarn install --frozen-lockfile && PUBLIC_URL=./ yarn build
+RUN yarn install --frozen-lockfile && CI=true yarn test-ci --runInBand && PUBLIC_URL=./ yarn build
 
 FROM ${FFMPEG_IMAGE}
 RUN mkdir -p /core/bin /core/config /core/data /core/ui
