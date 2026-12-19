@@ -4,8 +4,6 @@ package log
 import (
 	"io"
 	"net/http"
-	"net/url"
-	"strings"
 	"time"
 
 	"github.com/datarhei/core/v16/log"
@@ -76,7 +74,7 @@ func NewWithConfig(config Config) echo.MiddlewareFunc {
 				latency := time.Since(start)
 
 				if raw != "" {
-					path = path + "?" + redactQuery(raw)
+					path = path + "?" + raw
 				}
 
 				logger := config.Logger.WithFields(log.Fields{
@@ -102,20 +100,6 @@ func NewWithConfig(config Config) echo.MiddlewareFunc {
 			return next(c)
 		}
 	}
-}
-
-func redactQuery(raw string) string {
-	values, err := url.ParseQuery(raw)
-	if err != nil {
-		return "[REDACTED]"
-	}
-	for key := range values {
-		switch strings.ToLower(key) {
-		case "token", "api_key", "access_token", "stream_key":
-			values.Set(key, "[REDACTED]")
-		}
-	}
-	return values.Encode()
 }
 
 type sizeWriter struct {

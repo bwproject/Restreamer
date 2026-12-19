@@ -101,8 +101,7 @@ type Data struct {
 		Address    string `json:"address"`
 		AddressTLS string `json:"address_tls"`
 		App        string `json:"app"`
-		Token         string `json:"token"`
-		EnhancedToken string `json:"enhanced_token"`
+		Token      string `json:"token"`
 	} `json:"rtmp"`
 	SRT struct {
 		Enable     bool   `json:"enable"`
@@ -189,12 +188,7 @@ func MergeV2toV3(data *Data, d *v2.Data) (*Data, error) {
 	data.DB = d.DB
 	data.Host = d.Host
 	data.API = d.API
-	data.RTMP.Enable = d.RTMP.Enable
-	data.RTMP.EnableTLS = d.RTMP.EnableTLS
-	data.RTMP.Address = d.RTMP.Address
-	data.RTMP.AddressTLS = d.RTMP.AddressTLS
-	data.RTMP.App = d.RTMP.App
-	data.RTMP.Token = d.RTMP.Token
+	data.RTMP = d.RTMP
 	data.SRT = d.SRT
 	data.FFmpeg = d.FFmpeg
 	data.Playout = d.Playout
@@ -277,13 +271,7 @@ func DowngradeV3toV2(d *Data) (*v2.Data, error) {
 	data.DB = d.DB
 	data.Host = d.Host
 	data.API = d.API
-	// V2 has no EnhancedToken field. Copy only fields supported by the V2 schema.
-	data.RTMP.Enable = d.RTMP.Enable
-	data.RTMP.EnableTLS = d.RTMP.EnableTLS
-	data.RTMP.Address = d.RTMP.Address
-	data.RTMP.AddressTLS = d.RTMP.AddressTLS
-	data.RTMP.App = d.RTMP.App
-	data.RTMP.Token = d.RTMP.Token
+	data.RTMP = d.RTMP
 	data.SRT = d.SRT
 	data.FFmpeg = d.FFmpeg
 	data.Playout = d.Playout

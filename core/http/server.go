@@ -85,8 +85,6 @@ type Config struct {
 	Profiling     bool
 	Cors          CorsConfig
 	RTMP          rtmp.Server
-	EnhancedRTMP  api.EnhancedRTMPConfig
-	DestinationEncryptionSecret string
 	SRT           srt.Server
 	JWT           jwt.JWT
 	Config        cfgstore.Store
@@ -95,9 +93,6 @@ type Config struct {
 	Router        router.Router
 	ReadOnly      bool
 }
-
-// EnhancedRTMPConfig configures the OBS Enhanced RTMP negotiation endpoint.
-type EnhancedRTMPConfig = api.EnhancedRTMPConfig
 
 type CorsConfig struct {
 	Origins []string
@@ -117,8 +112,6 @@ type server struct {
 		ping       *handler.PingHandler
 		graph      *api.GraphHandler
 		jwt        jwt.JWT
-		enhancedRTMP *api.EnhancedRTMPHandler
-		destinations *api.DestinationHandler
 	}
 
 	v3handler struct {
@@ -269,19 +262,6 @@ func NewServer(config Config) (Server, error) {
 		)
 	}
 
-	if config.EnhancedRTMP.Enabled {
-		s.handler.enhancedRTMP = api.NewEnhancedRTMP(config.EnhancedRTMP)
-	}
-
-	if config.Restream != nil && config.DestinationEncryptionSecret != "" {
-		relayController, _ := config.RTMP.(rtmp.RelayController)
-		destinations, err := api.NewDestinations(config.Restream, config.DestinationEncryptionSecret, relayController)
-		if err != nil {
-			return nil, fmt.Errorf("unable to initialize destination manager: %w", err)
-		}
-		s.handler.destinations = destinations
-	}
-
 	if config.SRT != nil {
 		s.v3handler.srt = api.NewSRT(
 			config.SRT,
@@ -428,16 +408,6 @@ func (s *server) setRoutes() {
 		MinLength: 1000,
 		Skipper:   mwgzip.ContentTypeSkipper(nil),
 	})
-
-	// OBS Enhanced RTMP configuration endpoint. OBS does not send the Core JWT,
-	// so this endpoint uses the RTMP token as an optional query-string API key.
-	if s.handler.enhancedRTMP != nil {
-		route := s.router.Group("/api/v1/rtmp/enhanced")
-		if s.middleware.iplimit != nil {
-			route.Use(s.middleware.iplimit)
-		}
-		route.POST("/config", s.handler.enhancedRTMP.GetClientConfiguration)
-	}
 
 	// API router grouo
 	api := s.router.Group("/api")
@@ -617,20 +587,6 @@ func (s *server) setRoutesV3(v3 *echo.Group) {
 				v3.PUT("/process/:id/playout/:inputid/stream", s.v3handler.playout.SetStream)
 			}
 		}
-	}
-
-	// ProjectBW destination registry. Secrets are write-only and encrypted at rest.
-	if s.handler.destinations != nil {
-		v3.GET("/destinations", s.handler.destinations.List)
-		if !s.readOnly {
-			v3.POST("/destinations", s.handler.destinations.Create)
-			v3.PUT("/destinations/:id", s.handler.destinations.Update)
-			v3.DELETE("/destinations/:id", s.handler.destinations.Delete)
-			v3.POST("/destinations/:id/start", s.handler.destinations.StartRelay)
-			v3.POST("/destinations/:id/stop", s.handler.destinations.StopRelay)
-		}
-		v3.GET("/destinations/status", s.handler.destinations.RelayStatuses)
-		v3.GET("/destinations/:id/status", s.handler.destinations.RelayStatus)
 	}
 
 	// v3 Filesystems
