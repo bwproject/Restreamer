@@ -118,20 +118,24 @@ jobs:
                 sha: context.sha
               });
             }
-      - name: Create or update Latest release
+      - name: Replace the entire Latest release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          # Remove the previous release object and all of its assets.
+          # Keep the moving "latest" tag, which was already moved to this commit.
           if gh release view latest >/dev/null 2>&1; then
-            gh release upload latest ProjectBW-Enhanced-RTMP-Windows-x64.zip ProjectBW-Enhanced-RTMP-Linux-x86_64.zip --clobber
-            gh release edit latest --title "ProjectBW Restreamer — Latest" --notes "Automatically updated from the latest successful build of the main branch." --latest
-          else
-            gh release create latest ProjectBW-Enhanced-RTMP-Windows-x64.zip ProjectBW-Enhanced-RTMP-Linux-x86_64.zip \
-              --title "ProjectBW Restreamer — Latest" \
-              --notes "Automatically updated from the latest successful build of the main branch." \
-              --latest
+            gh release delete latest --yes
           fi
+
+          # Recreate a clean release containing only the artifacts from this build.
+          gh release create latest \
+            ProjectBW-Enhanced-RTMP-Windows-x64.zip \
+            ProjectBW-Enhanced-RTMP-Linux-x86_64.zip \
+            --title "ProjectBW Restreamer — Latest" \
+            --notes "Automatically updated from the latest successful build of the main branch." \
+            --latest
 
   publish-tag:
     name: Publish versioned plugin release
