@@ -36,7 +36,7 @@ jobs:
                       core=./core
                       ui=./ui
                   build-args: |
-                      FFMPEG_IMAGE=datarhei/base:ffmpeg6.1.1-alpine3.20
+                      FFMPEG_IMAGE=datarhei/base:ffmpeg8.1.1-alpine3.23
                   platforms: linux/amd64
                   push: false
                   load: true
