@@ -277,7 +277,13 @@ func DowngradeV3toV2(d *Data) (*v2.Data, error) {
 	data.DB = d.DB
 	data.Host = d.Host
 	data.API = d.API
-	data.RTMP = d.RTMP
+	// V2 has no EnhancedToken field. Copy only fields supported by the V2 schema.
+	data.RTMP.Enable = d.RTMP.Enable
+	data.RTMP.EnableTLS = d.RTMP.EnableTLS
+	data.RTMP.Address = d.RTMP.Address
+	data.RTMP.AddressTLS = d.RTMP.AddressTLS
+	data.RTMP.App = d.RTMP.App
+	data.RTMP.Token = d.RTMP.Token
 	data.SRT = d.SRT
 	data.FFmpeg = d.FFmpeg
 	data.Playout = d.Playout
