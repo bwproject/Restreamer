@@ -13,7 +13,8 @@ func TestCreateCommand(t *testing.T) {
 			{Address: "inputAddress", Options: []string{"-input", "inputoption"}},
 		},
 		Output: []ConfigIO{
-			{Address: "outputAddress", Options: []string{"-output", "oututoption"}},
+			{Address: "outputAddress", Options: []string{"-output", "outputoption"}},
+			{Address: "secondOutputAddress", Options: []string{"-second-output", "secondoption"}},
 		},
 	}
 
@@ -21,6 +22,7 @@ func TestCreateCommand(t *testing.T) {
 	require.Equal(t, []string{
 		"-global", "global",
 		"-input", "inputoption", "-i", "inputAddress",
-		"-output", "oututoption", "outputAddress",
+		"-output", "outputoption", "outputAddress",
+		"-second-output", "secondoption", "secondOutputAddress",
 	}, command)
 }
