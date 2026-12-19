@@ -295,6 +295,18 @@ const configValues = {
 			return null;
 		},
 	},
+	'rtmp.enhanced_token': {
+		tab: 'rtmp',
+		set: (config, value) => {
+			config.rtmp.enhanced_token = value;
+		},
+		unset: (config) => {
+			delete config.rtmp.enhanced_token;
+		},
+		validate: (config) => {
+			return null;
+		},
+	},
 	'ffmpeg.log.max_lines': {
 		tab: 'logging',
 		set: (config, value) => {
@@ -880,6 +892,24 @@ export default function Settings(props) {
 			data: config,
 			modified: true,
 		});
+	};
+
+	const copyEnhancedValue = async (value) => {
+		if (!value) {
+			return;
+		}
+		try {
+			await navigator.clipboard.writeText(value);
+		} catch (error) {
+			console.error('Unable to copy Enhanced Broadcasting value', error);
+		}
+	};
+
+	const generateEnhancedToken = () => {
+		const bytes = new Uint8Array(32);
+		window.crypto.getRandomValues(bytes);
+		const token = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+		handleChange('rtmp.enhanced_token')({ target: { value: token } });
 	};
 
 	const handleCoreConfig = (event) => {
@@ -2008,6 +2038,51 @@ export default function Settings(props) {
 									<ErrorBox configvalue="rtmp.token" messages={$tabs.rtmp.messages} />
 									<Typography variant="caption">
 										<Trans>RTMP token for publishing and playing. The token is the value of the URL query parameter 'token.'</Trans>
+									</Typography>
+								</Grid>
+								<Grid item xs={12}>
+									<Divider />
+									<Typography variant="h3" sx={{ mt: 1 }}>
+										<Trans>Enhanced Broadcasting</Trans>
+									</Typography>
+									<Typography variant="caption">
+										<Trans>API key used by OBS to request the multi-track configuration. This key is separate from the RTMP publishing token.</Trans>
+									</Typography>
+								</Grid>
+								<Grid item xs={12} md={8}>
+									<Password
+										label={<Trans>Enhanced Broadcasting API key</Trans>}
+										value={config.rtmp.enhanced_token}
+										onChange={handleChange('rtmp.enhanced_token')}
+									/>
+									<ErrorBox configvalue="rtmp.enhanced_token" messages={$tabs.rtmp.messages} />
+								</Grid>
+								<Grid item xs={12} md={4}>
+									<Stack direction="row" spacing={1} sx={{ height: '100%', alignItems: 'center' }}>
+										<Button variant="outlined" onClick={generateEnhancedToken}>
+											<Trans>Generate key</Trans>
+										</Button>
+										<Button variant="outlined" disabled={!config.rtmp.enhanced_token} onClick={() => copyEnhancedValue(config.rtmp.enhanced_token)}>
+											<Trans>Copy key</Trans>
+										</Button>
+									</Stack>
+								</Grid>
+								<Grid item xs={12}>
+									<TextField
+										label={<Trans>OBS configuration API URL</Trans>}
+										value={window.location.origin + '/api/v1/rtmp/enhanced/config' + (config.rtmp.enhanced_token ? '?token=' + encodeURIComponent(config.rtmp.enhanced_token) : '')}
+										disabled
+									/>
+									<Button
+										variant="outlined"
+										 sx={{ mt: 1 }}
+										disabled={!config.rtmp.enhanced_token}
+										onClick={() => copyEnhancedValue(window.location.origin + '/api/v1/rtmp/enhanced/config?token=' + encodeURIComponent(config.rtmp.enhanced_token))}
+									>
+										<Trans>Copy API URL</Trans>
+									</Button>
+									<Typography variant="caption" display="block">
+										<Trans>Save the settings and restart Restreamer before using the URL in OBS.</Trans>
 									</Typography>
 								</Grid>
 							</Grid>
