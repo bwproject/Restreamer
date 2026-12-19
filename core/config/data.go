@@ -101,7 +101,8 @@ type Data struct {
 		Address    string `json:"address"`
 		AddressTLS string `json:"address_tls"`
 		App        string `json:"app"`
-		Token      string `json:"token"`
+		Token         string `json:"token"`
+		EnhancedToken string `json:"enhanced_token"`
 	} `json:"rtmp"`
 	SRT struct {
 		Enable     bool   `json:"enable"`
