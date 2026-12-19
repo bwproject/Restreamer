@@ -162,13 +162,14 @@ func TestEnhancedRTMPConfigurationRequiresAPIKeyWhenRTMPTokenIsSet(t *testing.T)
 		Address: ":1935",
 		App:     "/live",
 		Token:   "private-ingest-token",
+		APIKey:  "private-api-key",
 	})
 	unauthorized := callEnhancedRTMPHandler(handler, enhancedRTMPTestRequest(), "stream.example.test", "/api/v1/rtmp/enhanced/config")
 	if unauthorized.Code != http.StatusUnauthorized {
 		t.Fatalf("expected unauthorized response, got %d", unauthorized.Code)
 	}
 
-	authorized := callEnhancedRTMPHandler(handler, enhancedRTMPTestRequest(), "stream.example.test", "/api/v1/rtmp/enhanced/config?token=private-ingest-token")
+	authorized := callEnhancedRTMPHandler(handler, enhancedRTMPTestRequest(), "stream.example.test", "/api/v1/rtmp/enhanced/config?token=private-api-key")
 	if authorized.Code != http.StatusOK {
 		t.Fatalf("expected successful response, got %d: %s", authorized.Code, authorized.Body.String())
 	}
