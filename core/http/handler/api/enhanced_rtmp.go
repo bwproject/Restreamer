@@ -26,6 +26,7 @@ type EnhancedRTMPConfig struct {
 	TLSAddress  string
 	App         string
 	Token       string
+	APIKey      string
 	TLSEnabled  bool
 }
 
@@ -111,9 +112,9 @@ func (h *EnhancedRTMPHandler) GetClientConfiguration(c echo.Context) error {
 	if h == nil || !h.config.Enabled {
 		return c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "Enhanced RTMP ingest is disabled"})
 	}
-	if h.config.Token != "" {
+	if h.config.APIKey != "" {
 		provided := c.QueryParam("token")
-		if len(provided) != len(h.config.Token) || subtle.ConstantTimeCompare([]byte(provided), []byte(h.config.Token)) != 1 {
+		if len(provided) != len(h.config.APIKey) || subtle.ConstantTimeCompare([]byte(provided), []byte(h.config.APIKey)) != 1 {
 			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Enhanced RTMP configuration API token is missing or invalid"})
 		}
 	}
