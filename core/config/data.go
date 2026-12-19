@@ -189,7 +189,12 @@ func MergeV2toV3(data *Data, d *v2.Data) (*Data, error) {
 	data.DB = d.DB
 	data.Host = d.Host
 	data.API = d.API
-	data.RTMP = d.RTMP
+	data.RTMP.Enable = d.RTMP.Enable
+	data.RTMP.EnableTLS = d.RTMP.EnableTLS
+	data.RTMP.Address = d.RTMP.Address
+	data.RTMP.AddressTLS = d.RTMP.AddressTLS
+	data.RTMP.App = d.RTMP.App
+	data.RTMP.Token = d.RTMP.Token
 	data.SRT = d.SRT
 	data.FFmpeg = d.FFmpeg
 	data.Playout = d.Playout
