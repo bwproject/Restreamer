@@ -14,6 +14,7 @@ import * as Storage from './storage';
 import * as Version from '../version';
 import API from './api';
 import { anonymize } from './anonymizer';
+import { isInternalChannelInput } from './stream-routing';
 
 class Restreamer {
 	constructor(address) {
@@ -1644,11 +1645,7 @@ class Restreamer {
 		if (control.rtmp && control.rtmp.enable && rtmp_config.enabled) {
 			rtmp_enabled = true;
 		}
-		if (
-			proc.input[0].address.includes('rtmp://localhost') &&
-			proc.input[0].address.includes(channel.channelid) &&
-			!proc.input[0].address.includes('ingest')
-		) {
+		if (proc.input.some((input) => isInternalChannelInput(input.address, channel.channelid, 'rtmp'))) {
 			rtmp_enabled = false;
 			control.rtmp.enable = true;
 		}
@@ -1659,11 +1656,7 @@ class Restreamer {
 		if (control.srt.enable && srt_config.enabled) {
 			srt_enabled = true;
 		}
-		if (
-			proc.input[0].address.includes('srt://localhost') &&
-			proc.input[0].address.includes(channel.channelid) &&
-			!proc.input[0].address.includes('ingest')
-		) {
+		if (proc.input.some((input) => isInternalChannelInput(input.address, channel.channelid, 'srt'))) {
 			srt_enabled = false;
 			control.srt.enable = true;
 		}
