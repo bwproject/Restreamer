@@ -1644,12 +1644,22 @@ class Restreamer {
 		if (control.rtmp && control.rtmp.enable && rtmp_config.enabled) {
 			rtmp_enabled = true;
 		}
-		if (
-			proc.input[0].address.includes('rtmp://localhost') &&
-			proc.input[0].address.includes(channel.channelid) &&
-			!proc.input[0].address.includes('ingest')
-		) {
+		// A local RTMP source can be represented either as a resolved URL
+		// or as Core's {rtmp,name=...} input placeholder. In both cases,
+		// publishing the same channel back to its own RTMP server creates
+		// a second publisher for the same stream and makes FFmpeg's tee fail.
+		const isInternalRTMPInput = proc.input.some((input) => {
+			const address = input.address || '';
+			return (
+				address.includes(channel.channelid) &&
+				(address.includes('rtmp://localhost') || address.includes(`{rtmp,name=${channel.channelid}.stream}`)) &&
+				!address.includes('ingest')
+			);
+		});
+		if (isInternalRTMPInput) {
 			rtmp_enabled = false;
+			// Keep the channel exposed by the RTMP server for downstream consumers;
+			// only disable the redundant FFmpeg RTMP output.
 			control.rtmp.enable = true;
 		}
 
