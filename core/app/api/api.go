@@ -1019,7 +1019,6 @@ func (a *api) start() error {
 			Address:    cfg.RTMP.Address,
 			TLSAddress: cfg.RTMP.AddressTLS,
 			App:        cfg.RTMP.App,
-			Token:      cfg.RTMP.Token,
 			Token:      cfg.RTMP.EnhancedToken,
 			TLSEnabled: cfg.TLS.Enable && cfg.RTMP.EnableTLS,
 		},
