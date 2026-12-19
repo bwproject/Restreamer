@@ -2052,6 +2052,8 @@ export default function Settings(props) {
 								<Grid item xs={12} md={8}>
 									<Password
 										label={<Trans>Enhanced Broadcasting API key</Trans>}
+										env={env('rtmp.enhanced_token')}
+										disabled={env('rtmp.enhanced_token') || !config.rtmp.enable}
 										value={config.rtmp.enhanced_token}
 										onChange={handleChange('rtmp.enhanced_token')}
 									/>
@@ -2059,7 +2061,7 @@ export default function Settings(props) {
 								</Grid>
 								<Grid item xs={12} md={4}>
 									<Stack direction="row" spacing={1} sx={{ height: '100%', alignItems: 'center' }}>
-										<Button variant="outlined" onClick={generateEnhancedToken}>
+										<Button variant="outlined" disabled={env('rtmp.enhanced_token') || !config.rtmp.enable} onClick={generateEnhancedToken}>
 											<Trans>Generate key</Trans>
 										</Button>
 										<Button variant="outlined" disabled={!config.rtmp.enhanced_token} onClick={() => copyEnhancedValue(config.rtmp.enhanced_token)}>
