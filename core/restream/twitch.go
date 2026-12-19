@@ -47,6 +47,16 @@ func (r *restream) prepareTwitchEnhanced(t *task) error {
 	if err := r.resolveAddresses(r.tasks, config); err != nil {
 		return fmt.Errorf("twitch enhanced: resolve inputs: %w", err)
 	}
+	// The RTMP playback server keeps legacy single-program playback as its
+	// default. Enhanced Broadcasting inputs must explicitly request every
+	// E-RTMP v2 track, otherwise FFmpeg sees only the first video/audio pair.
+	for i := range config.Input {
+		address, err := twitchMultitrackInputAddress(config.Input[i].Address)
+		if err != nil {
+			return fmt.Errorf("twitch enhanced: prepare input %q: %w", config.Input[i].ID, err)
+		}
+		config.Input[i].Address = address
+	}
 	if _, err := r.validateConfig(config); err != nil {
 		return fmt.Errorf("twitch enhanced: invalid process configuration: %w", err)
 	}
@@ -134,6 +144,20 @@ func (r *restream) prepareTwitchEnhanced(t *task) error {
 	}).Info().Log("Twitch Enhanced Broadcasting output prepared")
 
 	return nil
+}
+
+func twitchMultitrackInputAddress(address string) (string, error) {
+	u, err := url.Parse(address)
+	if err != nil {
+		return "", fmt.Errorf("invalid input URL: %w", err)
+	}
+	if !strings.EqualFold(u.Scheme, "rtmp") && !strings.EqualFold(u.Scheme, "rtmps") {
+		return address, nil
+	}
+	query := u.Query()
+	query.Set("multitrack", "1")
+	u.RawQuery = query.Encode()
+	return u.String(), nil
 }
 
 func twitchInputMaps(options []string) (string, string, error) {
