@@ -19,6 +19,28 @@ func TestTwitchInputMapsRequiresVideoAndAudio(t *testing.T) {
 	}
 }
 
+
+func TestTwitchMultitrackInputAddress(t *testing.T) {
+	got, err := twitchMultitrackInputAddress("rtmp://localhost:1935/rtmp/test.stream?token=Streamer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "rtmp://localhost:1935/rtmp/test.stream?multitrack=1&token=Streamer" {
+		t.Fatalf("unexpected multitrack input URL: %q", got)
+	}
+}
+
+func TestTwitchMultitrackInputAddressPreservesNonRTMPInputs(t *testing.T) {
+	address := "https://example.test/input.m3u8?auth=abc"
+	got, err := twitchMultitrackInputAddress(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != address {
+		t.Fatalf("non-RTMP input changed: got %q, want %q", got, address)
+	}
+}
+
 func TestTwitchStreamKey(t *testing.T) {
 	key, err := twitchStreamKey("rtmp://live.twitch.tv/app/live_test_key?bandwidthtest=1")
 	if err != nil { t.Fatal(err) }
