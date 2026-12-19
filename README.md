@@ -161,6 +161,24 @@ docker run -d --restart=always --name restreamer \
 
 Плагин специально разработан для ProjectBW Restreamer. Он добавляет в OBS отдельный сервис **ProjectBW Restreamer (Enhanced RTMP)**, чтобы использовать штатный механизм OBS Enhanced Broadcasting без авторизации в Twitch.
 
+### Установка плагина в OBS Studio (Windows)
+
+Плагин устанавливается отдельно от Restreamer — на компьютер, с которого ведётся трансляция.
+
+1. Полностью закройте OBS Studio.
+2. Откройте страницу [ProjectBW Enhanced RTMP — Releases](https://github.com/bwproject/obs-enhanced-rtmp/releases).
+3. Если опубликован релиз, скачайте архив **ProjectBW-Enhanced-RTMP-Windows-x64.zip** и распакуйте его. Внутри должна находиться папка `bw-enhanced-rtmp`.
+4. Скопируйте папку `bw-enhanced-rtmp` целиком в каталог плагинов OBS:
+   `%ProgramData%\obs-studio\plugins\`
+   В результате должен существовать каталог `%ProgramData%\obs-studio\plugins\bw-enhanced-rtmp\`. Не копируйте ZIP как есть и не создавайте лишний уровень вложенности.
+5. Запустите OBS Studio заново.
+6. Откройте **Настройки → Трансляция → Служба** и проверьте, что в списке появилась служба **ProjectBW Restreamer (Enhanced RTMP)**.
+7. Выберите её и заполните адрес API, RTMP ingest URL и ключ потока по инструкции ниже.
+
+**Если в Releases пока нет готового ZIP:** сборка Windows x64 выполняется GitHub Actions в репозитории плагина. Откройте [Actions → Build Windows plugin and publish release](https://github.com/bwproject/obs-enhanced-rtmp/actions/workflows/release.yml), выберите успешный запуск ветки `main` и скачайте артефакт **ProjectBW-Enhanced-RTMP-Windows-x64**. Артефакты Actions доступны ограниченное время (30 дней) и для скачивания может потребоваться вход в GitHub. Либо дождитесь опубликованного релиза — архив появится на странице Releases.
+
+**Важно:** не скачивайте исходный код через кнопку **Code → Download ZIP** в качестве готового плагина. Это исходники, а не собранный бинарный модуль OBS.
+
 ### Что потребуется
 
 - OBS Studio с поддержкой Enhanced Broadcasting / Multitrack Video.
